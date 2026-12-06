@@ -14,7 +14,7 @@ Claude chat writes them; Claude Code implements exactly what they say.
 | 4 | [`spike-claim-token.md`](spike-claim-token.md) | done (PR #10 merged; ADR-0006 accepted) | nothing external |
 | 5 | [`spike-anonymous-realtime.md`](spike-anonymous-realtime.md) | done (PR #14 merged; ADR-0007 accepted) | nothing external |
 | 6 | [`spike-web-push.md`](spike-web-push.md) | done (PR #12 merged; phone results in the matrix, Part F; ADR-0007 accepted) | nothing external |
-| 7 | [`slice-03-customer-claim.md`](slice-03-customer-claim.md) | in progress: 03a (database, module, API routes) delivered, in review; 03b (pages, polling, install prompt) next, cut approved by the owner 2026-12-07 | nothing external (needs local Docker for `pnpm test:db`) |
+| 7 | [`slice-03-customer-claim.md`](slice-03-customer-claim.md) | in review: 03a (database, module, API routes) merged as PR #16; 03b (pages, polling, devices panel, install prompt off by default, e2e, manual test) delivered, in review; cut approved by the owner 2026-12-07; real-phone run by the owner pending | nothing external (needs local Docker for `pnpm test:db`) |
 
 Spikes produce a report in `docs/spikes/<name>.md`; Claude chat turns the report into an ADR decision.
 Planned after slice 03, not written yet: staff board, owner onboarding (sign-up, branch, staff invitations, print QR), notification
