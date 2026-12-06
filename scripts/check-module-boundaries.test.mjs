@@ -107,3 +107,41 @@ describe("file headers", () => {
     assert.match(violations[0].message, /Serves:/);
   });
 });
+
+describe("service client and service-role key (slice 03, rule SERVICE-KEY)", () => {
+  const REPOSITORY = `${M}/claims/supabase-claims-repository.ts`;
+  const CLIENT_IMPORT = 'import { createClient } from "@supabase/supabase-js";\nexport const c = createClient;\n';
+  const KEY_READ = "export const k = process.env.SUPABASE_SERVICE_ROLE_KEY;\n";
+
+  it("allows the claims repository to import the Supabase client and read the key", () => {
+    const root = makeRepo({ [REPOSITORY]: HEADER + CLIENT_IMPORT + KEY_READ });
+    assert.deepEqual(findViolations(root), []);
+  });
+
+  it("rejects any other file that imports @supabase/supabase-js", () => {
+    const root = makeRepo({ [`${M}/orders/db.ts`]: HEADER + CLIENT_IMPORT });
+    const violations = findViolations(root);
+    assert.equal(violations.length, 1);
+    assert.equal(violations[0].rule, "SERVICE-KEY");
+  });
+
+  it("rejects a sub-path or dynamic import of the client elsewhere", () => {
+    const root = makeRepo({
+      "apps/web/src/app/x.ts": HEADER + 'export const m = import("@supabase/supabase-js/dist/main");\n',
+    });
+    assert.equal(findViolations(root).filter((v) => v.rule === "SERVICE-KEY").length, 1);
+  });
+
+  it("rejects any other file that names SUPABASE_SERVICE_ROLE_KEY, including a NEXT_PUBLIC_ variant", () => {
+    const root = makeRepo({
+      [`${M}/claims/runtime.ts`]: HEADER + KEY_READ,
+      "apps/web/src/app/page.tsx": HEADER + "export const k = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY;\n",
+    });
+    assert.equal(findViolations(root).filter((v) => v.rule === "SERVICE-KEY").length, 2);
+  });
+
+  it("ignores the key name inside a comment", () => {
+    const root = makeRepo({ [`${M}/claims/index.ts`]: HEADER + "// SUPABASE_SERVICE_ROLE_KEY stays in the repository\nexport {};\n" });
+    assert.deepEqual(findViolations(root), []);
+  });
+});
