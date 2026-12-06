@@ -1,0 +1,9 @@
+{
+  "port": 3199,
+  "activeBranchId": "20000000-0000-4000-8000-0000000000e2",
+  "inactiveBranchId": "20000000-0000-4000-8000-0000000000e3",
+  "unknownBranchId": "20000000-0000-4000-8000-0000000000e4",
+  "missingTicket": "0",
+  "restaurantName": "E2E Grill",
+  "branchName": "Test Branch"
+}
