@@ -3,18 +3,28 @@
  *
  * Module:   app shell (apps/web)
  * Serves:   ADR-0001 (Playwright) · FR-18 (LTR/RTL proven in a real browser) · slice 01b items 1 and 3
+ *           · slice 03 item 6 (customer pages: FR-07, FR-09, FR-12, FR-13, AT-03, AT-04, AT-08)
  *
  * Runs against a production build (`next build` + `next start`) so the test sees what users would
- * get, not the dev server. Chromium only for now; Safari/Firefox are added when customer pages exist
- * (Web Push on iOS is a separate spike).
+ * get, not the dev server. Chromium only for now; Safari/Firefox are added when Web Push lands
+ * (iOS behaviour is checked by hand, see docs/manual-test-customer-claim.md).
+ *
+ * No database: the app's SUPABASE_URL points at e2e/support/fake-supabase.mjs, an in-memory stand-in for
+ * the six customer functions. The values below are throwaway TEST values, not credentials: the fake
+ * ignores the service key, and the claim server key is random for every run and never written anywhere.
  */
+import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
+import FAKE from "./e2e/support/fake-data.json";
 
 /** Port for the test server; not 3000, so a running `pnpm dev` does not collide with the tests. */
 const E2E_PORT = 3100;
 const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
+const FAKE_SUPABASE_URL = `http://127.0.0.1:${FAKE.port}`;
 /** `next build` on a cold CI runner can take a couple of minutes. */
 const SERVER_START_TIMEOUT_MS = 180_000;
+/** tokens.ts requires at least 32 bytes; 48 random bytes in base64 is 64 characters. */
+const TEST_CLAIM_KEY_BYTES = 48;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -26,10 +36,22 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: `pnpm build && pnpm start --port ${E2E_PORT}`,
-    url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
-    timeout: SERVER_START_TIMEOUT_MS,
-  },
+  webServer: [
+    {
+      command: "node e2e/support/fake-supabase.mjs",
+      url: `${FAKE_SUPABASE_URL}/health`,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: `pnpm build && pnpm start --port ${E2E_PORT}`,
+      url: BASE_URL,
+      reuseExistingServer: !process.env.CI,
+      timeout: SERVER_START_TIMEOUT_MS,
+      env: {
+        SUPABASE_URL: FAKE_SUPABASE_URL,
+        SUPABASE_SERVICE_ROLE_KEY: "e2e-fake-service-role",
+        CLAIM_SERVER_KEY: randomBytes(TEST_CLAIM_KEY_BYTES).toString("base64"),
+      },
+    },
+  ],
 });
