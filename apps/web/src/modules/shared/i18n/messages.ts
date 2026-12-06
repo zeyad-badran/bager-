@@ -1,13 +1,15 @@
 /**
- * Message catalogues and the `translate` lookup.
+ * Message catalogues, the `translate` lookup and `formatMessage` for strings with placeholders.
  *
  * Module:   shared (i18n)
- * Serves:   FR-18 (localization) · CLAUDE.md "all user-facing strings go through i18n"
+ * Serves:   FR-18 (localization) · CLAUDE.md "all user-facing strings go through i18n" · FR-07, FR-09, FR-12
+ *           (in-page alert), FR-13 customer strings (slice 03) · ADR-0007 §5 ("notification", never ring, buzz
+ *           or vibrate: enforced by customer-wording.test.ts)
  * Protects: a missing translation is a compile error (the Arabic catalogue must have exactly
  *           the English keys), and a runtime miss falls back to English instead of showing a key.
  *
- * TODO(FR-18): the Arabic strings below are PLACEHOLDERS for the skeleton and must be
- * reviewed by a native speaker before any customer sees them.
+ * TODO(FR-18): the Arabic strings below are drafts and must be reviewed by a native speaker before any
+ * customer sees them.
  */
 import { DEFAULT_LOCALE, type Locale } from "./locales";
 
@@ -17,6 +19,58 @@ const en = {
   "common.loading": "Loading…",
   "common.error": "Something went wrong. Please try again.",
   "auth.signIn": "Sign in",
+
+  // ---- Customer: branch entry page (FR-07, FR-08) --------------------------------------
+  "customer.entry.label": "Order number",
+  "customer.entry.hint": "Type the number on your receipt.",
+  "customer.entry.submit": "Follow my order",
+  "customer.entry.submitting": "Checking…",
+  "customer.entry.failed": "We could not find an open order with this number here. Check the number on your receipt and try again.",
+  "customer.entry.rateLimited": "Too many tries from this phone. Please wait {minutes} min and try again.",
+  "customer.entry.deviceLimit":
+    "This order is already followed on the most phones allowed. A phone that follows it can remove another phone.",
+  "customer.inactive.title": "This code is not active",
+  "customer.inactive.body": "Please ask the staff for help.",
+
+  // ---- Customer: status page (FR-13, FR-12 in-page alert) -----------------------------------
+  "customer.order.numberLabel": "Order number",
+  "customer.order.receiptHint": "Show your receipt when you collect.",
+  "customer.order.title": "Order {number}",
+  "customer.order.titleReady": "Ready: order {number}",
+  "customer.order.readySince": "Ready since {time}",
+  "customer.order.keepOpen": "Keep this page open. It updates by itself.",
+  "customer.order.reconnecting": "Reconnecting… The status below is the last one we received.",
+  "customer.order.gone.title": "This phone no longer follows an order",
+  "customer.order.gone.body": "To follow an order, scan the QR code at the restaurant.",
+  "customer.status.new": "Order received",
+  "customer.status.newDetail": "The restaurant has your order.",
+  "customer.status.preparing": "Being prepared",
+  "customer.status.preparingDetail": "The kitchen is preparing your order.",
+  "customer.status.ready": "Your order is ready",
+  "customer.status.readyDetail": "Please collect it at the counter.",
+  "customer.status.collected": "Collected",
+  "customer.status.collectedDetail": "Enjoy your meal.",
+  "customer.status.cancelled": "Cancelled",
+  "customer.status.cancelledDetail": "This order was cancelled. Please ask the staff.",
+
+  // ---- Customer: devices panel (FR-09, AT-04) -----------------------------------------------
+  "customer.devices.heading": "Phones following this order: {count}",
+  "customer.devices.thisPhone": "This phone",
+  "customer.devices.otherPhone": "Other phone {n}",
+  "customer.devices.remove": "Remove",
+  "customer.devices.removeLabel": "Remove {name}",
+  "customer.devices.leave": "Stop following on this phone",
+  "customer.devices.left": "This phone no longer follows the order.",
+  "customer.devices.error": "That did not work. Please try again.",
+
+  // ---- Customer: iPhone install prompt (ADR-0007 §6; shown only when notifications are enabled) ----
+  "customer.install.heading": "Get notified on this iPhone",
+  "customer.install.benefit": "Get a notification when your order is ready, even if you leave this page.",
+  "customer.install.step1": "Tap Share",
+  "customer.install.step2": "Choose Add to Home Screen",
+  "customer.install.step3": "Open the new icon on your Home Screen",
+  "customer.install.reenter": "The app asks for your order number once more.",
+  "customer.install.dismiss": "Not now",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -28,6 +82,53 @@ const ar: Record<MessageKey, string> = {
   "common.loading": "جارٍ التحميل…",
   "common.error": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
   "auth.signIn": "تسجيل الدخول",
+
+  "customer.entry.label": "رقم الطلب",
+  "customer.entry.hint": "اكتب الرقم المطبوع على إيصالك.",
+  "customer.entry.submit": "تابع طلبي",
+  "customer.entry.submitting": "جارٍ التحقق…",
+  "customer.entry.failed": "لم نجد طلبًا مفتوحًا بهذا الرقم هنا. تحقّق من الرقم على إيصالك وحاول مرة أخرى.",
+  "customer.entry.rateLimited": "محاولات كثيرة من هذا الهاتف. يرجى الانتظار {minutes} دقيقة ثم المحاولة مرة أخرى.",
+  "customer.entry.deviceLimit": "هذا الطلب متابَع بالفعل على أكبر عدد مسموح من الهواتف. يمكن لهاتف يتابعه إزالة هاتف آخر.",
+  "customer.inactive.title": "هذا الرمز غير مفعّل",
+  "customer.inactive.body": "يرجى طلب المساعدة من الموظفين.",
+
+  "customer.order.numberLabel": "رقم الطلب",
+  "customer.order.receiptHint": "أظهر إيصالك عند الاستلام.",
+  "customer.order.title": "الطلب {number}",
+  "customer.order.titleReady": "جاهز: الطلب {number}",
+  "customer.order.readySince": "جاهز منذ {time}",
+  "customer.order.keepOpen": "أبقِ هذه الصفحة مفتوحة. تتحدّث تلقائيًا.",
+  "customer.order.reconnecting": "جارٍ إعادة الاتصال… الحالة أدناه هي آخر حالة وصلتنا.",
+  "customer.order.gone.title": "هذا الهاتف لم يعد يتابع أي طلب",
+  "customer.order.gone.body": "لمتابعة طلب، امسح رمز QR في المطعم.",
+  "customer.status.new": "تم استلام الطلب",
+  "customer.status.newDetail": "طلبك لدى المطعم.",
+  "customer.status.preparing": "قيد التحضير",
+  "customer.status.preparingDetail": "المطبخ يحضّر طلبك.",
+  "customer.status.ready": "طلبك جاهز",
+  "customer.status.readyDetail": "يرجى استلامه من الكاونتر.",
+  "customer.status.collected": "تم الاستلام",
+  "customer.status.collectedDetail": "بالهناء والشفاء.",
+  "customer.status.cancelled": "أُلغي",
+  "customer.status.cancelledDetail": "أُلغي هذا الطلب. يرجى مراجعة الموظفين.",
+
+  "customer.devices.heading": "الهواتف التي تتابع هذا الطلب: {count}",
+  "customer.devices.thisPhone": "هذا الهاتف",
+  "customer.devices.otherPhone": "هاتف آخر {n}",
+  "customer.devices.remove": "إزالة",
+  "customer.devices.removeLabel": "إزالة {name}",
+  "customer.devices.leave": "إيقاف المتابعة على هذا الهاتف",
+  "customer.devices.left": "لم يعد هذا الهاتف يتابع الطلب.",
+  "customer.devices.error": "لم تنجح العملية. يرجى المحاولة مرة أخرى.",
+
+  "customer.install.heading": "احصل على إشعار على هذا الآيفون",
+  "customer.install.benefit": "احصل على إشعار عندما يصبح طلبك جاهزًا، حتى لو غادرت هذه الصفحة.",
+  "customer.install.step1": "اضغط على مشاركة",
+  "customer.install.step2": "اختر «إضافة إلى الشاشة الرئيسية»",
+  "customer.install.step3": "افتح الأيقونة الجديدة على شاشتك الرئيسية",
+  "customer.install.reenter": "سيطلب منك التطبيق رقم الطلب مرة أخرى.",
+  "customer.install.dismiss": "ليس الآن",
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { en, ar };
@@ -39,4 +140,14 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { en, ar };
 export function translate(locale: Locale, key: MessageKey): string {
   const text = MESSAGES[locale][key];
   return text !== "" ? text : MESSAGES[DEFAULT_LOCALE][key];
+}
+
+/**
+ * Translate and fill `{name}` placeholders. A placeholder without a value is left as written, so a
+ * missing value shows up in tests instead of silently disappearing.
+ */
+export function formatMessage(locale: Locale, key: MessageKey, values: Readonly<Record<string, string | number>>): string {
+  return translate(locale, key).replace(/\{(\w+)\}/g, (whole, name: string) =>
+    Object.hasOwn(values, name) ? String(values[name]) : whole,
+  );
 }

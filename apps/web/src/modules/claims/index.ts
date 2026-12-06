@@ -17,3 +17,8 @@ export {
 } from "./claim-service";
 export { DEVICE_COOKIE, SESSION_COOKIE, type CustomerRoutes } from "./customer-routes";
 export { getClaimService, getCustomerRoutes } from "./runtime";
+// UI (client components). They import only the pure files of this module, never runtime.ts.
+export { ClaimForm } from "./components/ClaimForm";
+export { NoOrder, OrderStatus } from "./components/OrderStatus";
+export { InstallPrompt } from "./components/InstallPrompt";
+export { documentTitle } from "./status-view";
