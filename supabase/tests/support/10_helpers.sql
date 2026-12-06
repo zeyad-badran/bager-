@@ -111,3 +111,56 @@ exception
     end if;
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Customer claim helpers (slice 03). The customer functions are callable by service_role
+-- only (the server), so the tests act as that role, exactly like the server does.
+-- ---------------------------------------------------------------------------
+
+-- Act as the server's service role (no user: auth.uid() is NULL).
+create or replace function tests.login_as_service_role()
+returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims', '', true);
+  execute 'set local role service_role';
+end;
+$$;
+
+-- A stand-in for the server's HMAC: 32 bytes derived from a readable test label.
+create or replace function tests.h(p_label text)
+returns bytea
+language sql
+immutable
+as $$ select sha256(convert_to(p_label, 'UTF8')) $$;
+
+-- public.claim_order() with the slice 03 default settings (apps/web/src/modules/claims/settings.ts):
+-- 10 per IP, 10 per device, 300 per branch per 10 minutes; 6 h sessions; 5 phones per order.
+-- Returns 'ok', 'failed', 'device_cap' or 'rate_limited:<seconds>' so a test can compare one string.
+create or replace function tests.claim(
+  p_branch_id   uuid,
+  p_ticket      text,
+  p_token       text,
+  p_device      text default 'device-1',
+  p_ip          text default 'ip-1',
+  p_previous    text default null,
+  p_device_cap  integer default 5
+)
+returns text
+language sql
+as $$
+  select c.outcome || coalesce(':' || c.retry_after_seconds, '')
+    from public.claim_order(p_branch_id, p_ticket, tests.h(p_token), tests.h(p_device), tests.h(p_ip),
+                            10, 10, 300, interval '10 minutes', interval '6 hours', p_device_cap,
+                            case when p_previous is null then null else tests.h(p_previous) end) c
+$$;
+
+-- Status of the order a token follows, as 'status/version/ended', or 'none' when it no longer resolves.
+create or replace function tests.customer_status(p_token text, p_grace interval default interval '10 minutes')
+returns text
+language sql
+as $$
+  select coalesce((select o.status::text || '/' || o.version || '/' || o.ended
+                     from public.get_customer_order(tests.h(p_token), p_grace) o), 'none')
+$$;
