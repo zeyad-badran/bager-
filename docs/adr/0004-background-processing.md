@@ -26,3 +26,8 @@ Do not adopt overlapping job systems. Whatever is chosen must satisfy AT-05 and 
 
 ## Evidence needed
 Spike: enqueue + dispatch against a fake push provider, with forced failures and double delivery.
+
+## Update 2026-12-06 (still Open)
+New inputs from the spikes and ADR-0007: one READY event must fan out **per push subscription** (one order, several phones), and
+the worker's run frequency on the chosen hosting must fit the READY latency target. The second point is unverified: check the
+host's scheduled-job limits before choosing. The spike's fake-provider retry results are in `docs/spikes/web-push.md`.

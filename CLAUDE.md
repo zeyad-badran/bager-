@@ -11,7 +11,7 @@ POS-agnostic, manual order entry always available, multiple customer devices per
 
 **Current stage: Phase 2 spikes and Phase 3 foundation.** ADR-0001 (stack) and ADR-0005 (database
 workflow) are **Accepted**. Other ADRs marked Proposed/Open are not approved: do not build irreversible
-things on them (hosting, background worker, customer claim model).
+things on them (hosting, background worker).
 
 **Roadmap change (2026-11-24):** the POS connector (Phase 4) is deferred until the first client exists. Do not write any
 POS adapter or provider code. Build the customer and staff flows with manual orders first (see `docs/prompts/README.md`).
@@ -49,6 +49,9 @@ If code and docs disagree, stop and ask. Do not silently change a decision.
   customer claim with branch QR + order number alone. The safeguards in ADR-0006 stay mandatory (rate limits, identical
   failures, claim bound to the order instance, no listing). Do not weaken them, and do not add a second factor unless a spec
   asks for it. Stronger claims are planned in `docs/future-plan.md`.
+- **Customer live updates (ADR-0007, Accepted):** the open status page polls a server route about every 5 seconds (a setting the
+  server returns, never a page constant). No Supabase Realtime for customers. Customer text says "notification", never promises
+  ring, buzz or vibration. iPhone push works only from the Home Screen app.
 - Internal UUID primary keys. External order identity is scoped by `provider + branch`; ticket numbers
   repeat and are reused.
 - READY is a **committed business state**; push delivery is a separate async outcome. Write the state
