@@ -106,3 +106,23 @@ The Playwright smoke tests (`pnpm e2e`) cover the same flow against an in-memory
 - Text at 200 percent and the system large-text settings on iOS and Android.
 - A screen reader (VoiceOver, TalkBack) announcing the status change through `aria-live`.
 - The Arabic wording: it is a draft and needs a native review (FR-18).
+
+## Results recorded by the owner (2026-12-07, real phones)
+
+Run by the owner on the local scratch stack, production build, over the same Wi-Fi (`http://<laptop-ip>:3100`; port 3000 was
+taken by other programs on the laptop, which made the first attempts return a generic 404).
+An iPhone in a **Safari tab** and an Android phone (Chrome-family browser, browser not recorded) both worked:
+
+| Check | Result |
+|---|---|
+| Claim order 42 on iPhone and on Android | worked |
+| New to PREPARING to READY reached both phones | worked, both changed at the same moment |
+| Two phones following one order ("Phones following this order: 2") | worked |
+| Remove on one phone: the other said it no longer follows an order | worked |
+| iPhone in a Safari tab: no install card | confirmed (card is off in this slice) |
+| Phone locked, status changed, phone unlocked: page caught up | worked |
+| Laptop browser: READY panel, "Ready since" in Amman time, readable | worked |
+
+Still **not verified**: Arabic on a phone (the laptop-language test was not reported), airplane mode, `navigator.vibrate`
+on Android, text at 200 percent, VoiceOver and TalkBack, Home Screen app behaviour, and any real network or host.
+The page has no language switch: it follows the phone's language (Accept-Language); a visible switch is in `docs/future-plan.md` §4.

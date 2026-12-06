@@ -39,3 +39,13 @@ sandbox, webhooks, stable ids).
   permission denied and revoked (AT-08), a Safari tab on iPhone, a second iPhone model.
 - **Duplicate open ticket numbers:** the claim treats two open orders with the same number in one branch as "not found". The staff board
   should warn when a number is already open in that branch. Trigger: the staff board slice.
+- **Customer language switch:** the page follows the phone's language (Accept-Language). Add a visible switch (English / Arabic) and let the branch's
+  locale be the fallback. Found in the owner's phone test, 2026-12-07.
+- **Customer devices visible to staff:** staff cannot see how many phones follow an order, or end a session (`revoked_reason = 'staff'` exists in the table).
+  Trigger: a staff-support need appears in the pilot.
+
+## 5. Staff access (slices 04 and 05)
+- **Owner onboarding:** sign-up, creating the restaurant and branches (`create_restaurant` exists), staff invitations, role assignment, QR print. Until then staff users exist only in the local seed.
+- **Staff board by Realtime** instead of polling, once measured (ADR-0007 §3).
+- **Audit of staff sign-ins** and an inactive-session timeout. Trigger: the Phase 8 security review.
+
