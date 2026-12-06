@@ -6,13 +6,15 @@
  *           CLAUDE.md "Stack": each module under apps/web/src/modules/<name> exposes a public
  *           index.ts and other modules import ONLY through it.
  *
- * Two checks, both run by `pnpm check:boundaries` and by CI:
+ * Three checks, all run by `pnpm check:boundaries` and by CI:
  *   1. BOUNDARY  A file may import another module only through that module's `index`
  *                (`../orders`, never `../orders/state-machine`). Product code must never
  *                import from `spikes/` (spikes are throwaway).
  *   2. HEADER    Every .ts/.tsx source file starts with a block comment that has a
  *                `Module:` line and a `Serves:` line, so any file can be traced to its
  *                requirement in one glance.
+ *   3. SERVICE-KEY  Only the claims repository may import `@supabase/supabase-js` or name
+ *                `SUPABASE_SERVICE_ROLE_KEY` (slice 03 item 3: one file holds the service client).
  *
  * The logic lives in `findViolations` so it can be unit-tested (see the .test.mjs next to this
  * file); running the script directly prints the violations and exits 1 if there are any.
@@ -103,6 +105,26 @@ function checkBoundaries(file, source, repoRoot, modulesRoot) {
   return violations;
 }
 
+/** The one file allowed to create the Supabase client and read the service-role key (slice 03). */
+const SERVICE_CLIENT_FILE = path.join("modules", "claims", "supabase-claims-repository.ts");
+const SERVICE_CLIENT_PACKAGE = "@supabase/supabase-js";
+const SERVICE_KEY_NAME = /SUPABASE_SERVICE_ROLE_KEY/;
+
+function checkServiceKey(file, source) {
+  if (file.endsWith(path.sep + SERVICE_CLIENT_FILE)) return [];
+  const violations = [];
+  const importsClient = importSpecifiers(source).some(
+    (specifier) => specifier === SERVICE_CLIENT_PACKAGE || specifier.startsWith(SERVICE_CLIENT_PACKAGE + "/"),
+  );
+  if (importsClient) {
+    violations.push({ file, rule: "SERVICE-KEY", message: `imports ${SERVICE_CLIENT_PACKAGE}; only ${SERVICE_CLIENT_FILE} may` });
+  }
+  if (SERVICE_KEY_NAME.test(stripComments(source))) {
+    violations.push({ file, rule: "SERVICE-KEY", message: `names SUPABASE_SERVICE_ROLE_KEY; only ${SERVICE_CLIENT_FILE} may` });
+  }
+  return violations;
+}
+
 function checkHeader(file, source) {
   const header = source.match(/^(?:#!.*\n)?\s*\/\*\*[\s\S]*?\*\//)?.[0];
   if (!header) return [{ file, rule: "HEADER", message: "missing header comment (docs/code-style.md §1)" }];
@@ -112,7 +134,7 @@ function checkHeader(file, source) {
 
 /**
  * Check every source file under `<repoRoot>/apps/*​/src`.
- * @returns {{file: string, rule: "BOUNDARY" | "HEADER", message: string}[]}
+ * @returns {{file: string, rule: "BOUNDARY" | "HEADER" | "SERVICE-KEY", message: string}[]}
  */
 export function findViolations(repoRoot) {
   const appsDir = path.join(repoRoot, "apps");
@@ -128,7 +150,11 @@ export function findViolations(repoRoot) {
     .flatMap((app) => listSourceFiles(path.join(appsDir, app, "src")))
     .flatMap((file) => {
       const source = readFileSync(file, "utf8");
-      return [...checkBoundaries(file, source, repoRoot, modulesRoot), ...checkHeader(file, source)];
+      return [
+        ...checkBoundaries(file, source, repoRoot, modulesRoot),
+        ...checkHeader(file, source),
+        ...checkServiceKey(file, source),
+      ];
     });
 }
 
@@ -136,7 +162,7 @@ function main() {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const violations = findViolations(repoRoot);
   if (violations.length === 0) {
-    console.log("Module boundaries and file headers: OK");
+    console.log("Module boundaries, file headers and service-key confinement: OK");
     return;
   }
   for (const v of violations) {
