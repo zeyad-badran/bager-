@@ -28,3 +28,14 @@ sandbox, webhooks, stable ids).
 - Last-owner protection (`TODO(FR-03)`) and the staff invitation flow.
 - Real-phone testing of Web Push (spike) before promising any buzz or vibration behaviour.
 - Key management and rotation for any server secrets used by claims and sessions.
+
+## 4. Customer page and notifications (from the spikes, ADR-0007)
+- **Server-Sent Events** instead of polling. Trigger: the pilot needs sub-second updates and the chosen host allows long-lived connections (ADR-0003).
+- **Supabase Realtime for the staff dashboard** (authenticated users). Not tested yet; needs its own spec and measurement.
+- **iPhone one-step install handoff:** carry the session into the Home Screen app so the customer does not type the number again.
+  Idea: a per-session manifest whose `start_url` carries a one-time resume code. Needs a real-iPhone test before any promise.
+- **Per-branch overrides** of the customer settings (poll interval, device cap, session length). Trigger: a client asks, or pilot data shows one size does not fit.
+- **Remaining phone tests** before promising notification behaviour: phone locked, app closed, Chrome on Android, battery saving,
+  permission denied and revoked (AT-08), a Safari tab on iPhone, a second iPhone model.
+- **Duplicate open ticket numbers:** the claim treats two open orders with the same number in one branch as "not found". The staff board
+  should warn when a number is already open in that branch. Trigger: the staff board slice.

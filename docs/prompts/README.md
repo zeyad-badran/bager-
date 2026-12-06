@@ -11,12 +11,14 @@ Claude chat writes them; Claude Code implements exactly what they say.
 | 2 | [`slice-01b-nextjs-scaffold.md`](slice-01b-nextjs-scaffold.md) | delivered, in review (see its delivery record) | merge PR #3 first |
 | 3 | [`slice-02-orders-state-machine.md`](slice-02-orders-state-machine.md) | done (PR #7 merged) | nothing external |
 | 3b | [`slice-02b-order-audit-and-branch-guard.md`](slice-02b-order-audit-and-branch-guard.md) | done (PR #8 merged, applied to staging) | nothing external |
-| 4 | [`spike-claim-token.md`](spike-claim-token.md) | delivered, in review (report: [`docs/spikes/claim-token.md`](../spikes/claim-token.md)) | nothing external; decides ADR-0006 |
-| 5 | [`spike-anonymous-realtime.md`](spike-anonymous-realtime.md) | delivered, in review (report: [`docs/spikes/anonymous-realtime.md`](../spikes/anonymous-realtime.md)) | local Supabase |
-| 6 | [`spike-web-push.md`](spike-web-push.md) | delivered, in review; **owner tests on real phones** (report: [`docs/spikes/web-push.md`](../spikes/web-push.md), matrix: [`docs/spikes/web-push-matrix.md`](../spikes/web-push-matrix.md)) | owner fills the device matrix |
+| 4 | [`spike-claim-token.md`](spike-claim-token.md) | done (PR #10 merged; ADR-0006 accepted) | nothing external |
+| 5 | [`spike-anonymous-realtime.md`](spike-anonymous-realtime.md) | done (PR #14 merged; ADR-0007 accepted) | nothing external |
+| 6 | [`spike-web-push.md`](spike-web-push.md) | done (PR #12 merged; phone results in the matrix, Part F; ADR-0007 accepted) | nothing external |
+| 7 | [`slice-03-customer-claim.md`](slice-03-customer-claim.md) | ready | nothing external (needs local Docker for `pnpm test:db`) |
 
-Specs 4, 5 and 6 are independent and can run in parallel in separate sessions/branches.
 Spikes produce a report in `docs/spikes/<name>.md`; Claude chat turns the report into an ADR decision.
+Planned after slice 03, not written yet: staff board, owner onboarding (sign-up, branch, staff invitations, print QR), notification
+worker (needs ADR-0003 and ADR-0004 first), then hardening.
 
 ## Roadmap change, 2026-11-24 (decided by the product owner)
 
