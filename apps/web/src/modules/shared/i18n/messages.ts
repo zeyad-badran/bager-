@@ -4,7 +4,7 @@
  * Module:   shared (i18n)
  * Serves:   FR-18 (localization) · CLAUDE.md "all user-facing strings go through i18n" · FR-07, FR-09, FR-12
  *           (in-page alert), FR-13 customer strings (slice 03) · ADR-0007 §5 ("notification", never ring, buzz
- *           or vibrate: enforced by customer-wording.test.ts)
+ *           or vibrate: enforced by customer-wording.test.ts) · FR-02, FR-03 staff sign-in and branch strings (slice 04)
  * Protects: a missing translation is a compile error (the Arabic catalogue must have exactly
  *           the English keys), and a runtime miss falls back to English instead of showing a key.
  *
@@ -71,6 +71,34 @@ const en = {
   "customer.install.step3": "Open the new icon on your Home Screen",
   "customer.install.reenter": "The app asks for your order number once more.",
   "customer.install.dismiss": "Not now",
+  "staff.signIn.title": "Staff sign-in",
+  "staff.signIn.email": "Email",
+  "staff.signIn.password": "Password",
+  "staff.signIn.submit": "Sign in",
+  "staff.signIn.submitting": "Signing in…",
+  "staff.signIn.failed": "Email or password is incorrect.",
+  "staff.signIn.missing": "Enter your email and password.",
+  "staff.signIn.rateLimited": "Too many sign-in attempts. Wait a few minutes and try again.",
+  "staff.signIn.askOwner": "Ask the restaurant owner for access.",
+  "staff.signOut": "Sign out",
+  "staff.signedInAs": "Signed in as {name}",
+  "staff.picker.title": "Choose a branch",
+  "staff.picker.hint": "Pick the branch you are working in now.",
+  "staff.picker.inactive": "Inactive",
+  "staff.placeholder.title": "{branch}",
+  "staff.placeholder.body": "Signed in as {name} at {branch} ({restaurant}), role: {role}.",
+  "staff.placeholder.next": "The order board arrives in the next update.",
+  "staff.placeholder.change": "Change branch",
+  "staff.noAccess.title": "No access yet",
+  "staff.noAccess.body": "Your account is not linked to any restaurant. Ask the restaurant owner for access.",
+  "staff.notFound.title": "Branch not found",
+  "staff.notFound.body": "This branch does not exist or is not available to you.",
+  "staff.notFound.back": "Back to your branches",
+  "staff.role.owner": "Owner",
+  "staff.role.manager": "Manager",
+  "staff.role.cashier": "Cashier",
+  "staff.role.kitchen": "Kitchen",
+  "staff.role.auditor": "Auditor",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -129,6 +157,34 @@ const ar: Record<MessageKey, string> = {
   "customer.install.step3": "افتح الأيقونة الجديدة على شاشتك الرئيسية",
   "customer.install.reenter": "سيطلب منك التطبيق رقم الطلب مرة أخرى.",
   "customer.install.dismiss": "ليس الآن",
+  "staff.signIn.title": "تسجيل دخول الموظفين",
+  "staff.signIn.email": "البريد الإلكتروني",
+  "staff.signIn.password": "كلمة المرور",
+  "staff.signIn.submit": "تسجيل الدخول",
+  "staff.signIn.submitting": "جارٍ تسجيل الدخول…",
+  "staff.signIn.failed": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+  "staff.signIn.missing": "أدخل بريدك الإلكتروني وكلمة المرور.",
+  "staff.signIn.rateLimited": "محاولات كثيرة لتسجيل الدخول. انتظر بضع دقائق ثم حاول مرة أخرى.",
+  "staff.signIn.askOwner": "اطلب صلاحية الدخول من مالك المطعم.",
+  "staff.signOut": "تسجيل الخروج",
+  "staff.signedInAs": "مسجّل الدخول باسم {name}",
+  "staff.picker.title": "اختر الفرع",
+  "staff.picker.hint": "اختر الفرع الذي تعمل فيه الآن.",
+  "staff.picker.inactive": "غير مفعّل",
+  "staff.placeholder.title": "{branch}",
+  "staff.placeholder.body": "مسجّل الدخول باسم {name} في {branch} ({restaurant})، الدور: {role}.",
+  "staff.placeholder.next": "لوحة الطلبات قادمة في التحديث القادم.",
+  "staff.placeholder.change": "تغيير الفرع",
+  "staff.noAccess.title": "لا توجد صلاحية بعد",
+  "staff.noAccess.body": "حسابك غير مرتبط بأي مطعم. اطلب صلاحية الدخول من مالك المطعم.",
+  "staff.notFound.title": "الفرع غير موجود",
+  "staff.notFound.body": "هذا الفرع غير موجود أو غير متاح لك.",
+  "staff.notFound.back": "العودة إلى فروعك",
+  "staff.role.owner": "المالك",
+  "staff.role.manager": "المدير",
+  "staff.role.cashier": "الكاشير",
+  "staff.role.kitchen": "المطبخ",
+  "staff.role.auditor": "المدقّق",
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { en, ar };

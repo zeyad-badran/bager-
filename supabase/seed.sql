@@ -16,7 +16,9 @@
 --   branches     20000000-0000-4000-8000-0000000000NN    01 Alpha Downtown  02 Alpha Airport
 --                                                        11 Beta Mall       12 Beta Old Town
 --
--- Serves: FR-01, FR-02, FR-03, AT-02, AT-11 (test fixtures); orders at the end (slice 02)
+-- Serves: FR-01, FR-02, FR-03, AT-02, AT-11 (test fixtures); orders at the end (slice 02);
+--         local staff sign-in, password "local-dev-only" for every user (slice 04, see below and
+--         docs/manual-test-staff-sign-in.md); alpha_kitchen has a saved preferred locale (Arabic) (FR-18)
 -- Inserts run as the database owner, so RLS does not apply to the seed itself.
 -- =============================================================================
 
@@ -34,6 +36,51 @@ insert into auth.users (id, email, aud, role, raw_user_meta_data) values
   ('00000000-0000-4000-8000-000000000015', 'beta.auditor@example.test',   'authenticated', 'authenticated', '{"display_name":"Beta Auditor"}'),
   ('00000000-0000-4000-8000-000000000099', 'stranger@example.test',       'authenticated', 'authenticated', '{"display_name":"Stranger"}')
 on conflict (id) do nothing;
+
+-- Local sign-in for the synthetic users (slice 04). LOCAL ONLY: this file is never pushed to staging or
+-- production, which get no seeded users at all.
+--
+--   Every user above signs in with the password  local-dev-only
+--
+-- It is deliberately plain and obviously fake. It is hashed with bcrypt by pgcrypto's crypt(), the format
+-- Supabase Auth stores, and each email is marked confirmed. Supabase Auth also needs an 'email' identity
+-- per user, and empty strings (not NULL) in its token columns and real created_at/updated_at times,
+-- or it cannot read the user row.
+-- Runs only where the real Supabase auth schema exists (DB_MODE=supabase, `supabase db reset`); the
+-- plain-PostgreSQL stand-in used by CI has no password columns, so the block does nothing there.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'auth' and table_name = 'users' and column_name = 'encrypted_password') then
+    return;
+  end if;
+
+  update auth.users
+     set instance_id            = '00000000-0000-0000-0000-000000000000',
+         encrypted_password     = extensions.crypt('local-dev-only', extensions.gen_salt('bf')),
+         email_confirmed_at     = coalesce(email_confirmed_at, now()),
+         created_at             = coalesce(created_at, now()),
+         updated_at             = coalesce(updated_at, now()),
+         raw_app_meta_data      = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"provider":"email","providers":["email"]}'::jsonb,
+         confirmation_token     = coalesce(confirmation_token, ''),
+         recovery_token         = coalesce(recovery_token, ''),
+         email_change           = coalesce(email_change, ''),
+         email_change_token_new = coalesce(email_change_token_new, '')
+   where email like '%@example.test';
+
+  insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  select u.id::text, u.id,
+         jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
+         'email', now(), now(), now()
+    from auth.users u
+   where u.email like '%@example.test'
+  on conflict (provider_id, provider) do nothing;
+end
+$$;
+
+-- One saved language preference, so the manual test can show that profiles.preferred_locale wins over the
+-- browser's language on staff pages (slice 04 item 4). Everyone else follows Accept-Language.
+update public.profiles set preferred_locale = 'ar' where id = '00000000-0000-4000-8000-000000000004';
 
 -- Restaurants.
 insert into public.restaurants (id, name) values

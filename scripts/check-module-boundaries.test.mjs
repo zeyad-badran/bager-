@@ -145,3 +145,47 @@ describe("service client and service-role key (slice 03, rule SERVICE-KEY)", () 
     assert.deepEqual(findViolations(root), []);
   });
 });
+
+describe("staff user-session client (slice 04, rule USER-CLIENT)", () => {
+  const USER_CLIENT = `${M}/staff-access/supabase-user-client.ts`;
+  const SSR_IMPORT = 'import { createServerClient } from "@supabase/ssr";\nexport const c = createServerClient;\n';
+
+  it("allows the staff user-client file to import @supabase/ssr", () => {
+    const root = makeRepo({ [USER_CLIENT]: HEADER + SSR_IMPORT });
+    assert.deepEqual(findViolations(root), []);
+  });
+
+  it("rejects @supabase/ssr anywhere else, including elsewhere in staff-access and in the proxy", () => {
+    const root = makeRepo({
+      [`${M}/staff-access/staff-context.ts`]: HEADER + SSR_IMPORT,
+      "apps/web/src/proxy.ts": HEADER + 'export const m = import("@supabase/ssr");\n',
+    });
+    const violations = findViolations(root).filter((v) => v.rule === "USER-CLIENT");
+    assert.equal(violations.length, 2);
+  });
+
+  it("rejects customer code that imports the staff-access module (relative or alias)", () => {
+    const root = makeRepo({
+      [`${M}/staff-access/index.ts`]: HEADER + "export const s = 1;\n",
+      [`${M}/claims/x.ts`]: HEADER + 'import { s } from "../staff-access";\nexport const y = s;\n',
+      "apps/web/src/app/api/customer/order/route.ts": HEADER + 'import { s } from "@/modules/staff-access";\nexport const y = s;\n',
+      "apps/web/src/app/b/[branchId]/page.tsx": HEADER + 'import { s } from "@/modules/staff-access";\nexport const y = s;\n',
+      "apps/web/src/app/order/page.tsx": HEADER + 'import { s } from "@/modules/staff-access";\nexport const y = s;\n',
+    });
+    assert.equal(findViolations(root).filter((v) => v.rule === "USER-CLIENT").length, 4);
+  });
+
+  it("lets staff pages import the staff-access module", () => {
+    const root = makeRepo({
+      [`${M}/staff-access/index.ts`]: HEADER + "export const s = 1;\n",
+      "apps/web/src/app/staff/page.tsx": HEADER + 'import { s } from "@/modules/staff-access";\nexport const y = s;\n',
+    });
+    assert.deepEqual(findViolations(root), []);
+  });
+
+  it("the service-role key stays confined to the claims repository, even inside the staff user client", () => {
+    const root = makeRepo({ [USER_CLIENT]: HEADER + SSR_IMPORT + "export const k = process.env.SUPABASE_SERVICE_ROLE_KEY;\n" });
+    const rules = findViolations(root).map((v) => v.rule);
+    assert.deepEqual(rules, ["SERVICE-KEY"]);
+  });
+});

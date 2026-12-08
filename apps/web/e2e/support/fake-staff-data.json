@@ -1,0 +1,24 @@
+{
+  "port": 3198,
+  "password": "local-dev-only",
+  "users": [
+    { "id": "00000000-0000-4000-8000-000000000001", "email": "alpha.owner@example.test", "displayName": "Alpha Owner", "preferredLocale": null },
+    { "id": "00000000-0000-4000-8000-000000000003", "email": "alpha.cashier@example.test", "displayName": "Alpha Cashier", "preferredLocale": null },
+    { "id": "00000000-0000-4000-8000-000000000004", "email": "alpha.kitchen@example.test", "displayName": "Alpha Kitchen", "preferredLocale": "ar" },
+    { "id": "00000000-0000-4000-8000-000000000099", "email": "stranger@example.test", "displayName": "Stranger", "preferredLocale": null }
+  ],
+  "restaurants": [
+    { "id": "10000000-0000-4000-8000-000000000001", "name": "Alpha Burgers" },
+    { "id": "10000000-0000-4000-8000-000000000002", "name": "Beta Cafe" }
+  ],
+  "branches": [
+    { "id": "20000000-0000-4000-8000-000000000001", "restaurant_id": "10000000-0000-4000-8000-000000000001", "name": "Alpha Downtown", "is_active": true },
+    { "id": "20000000-0000-4000-8000-000000000002", "restaurant_id": "10000000-0000-4000-8000-000000000001", "name": "Alpha Airport", "is_active": true },
+    { "id": "20000000-0000-4000-8000-000000000011", "restaurant_id": "10000000-0000-4000-8000-000000000002", "name": "Beta Mall", "is_active": true }
+  ],
+  "memberships": [
+    { "user_id": "00000000-0000-4000-8000-000000000001", "restaurant_id": "10000000-0000-4000-8000-000000000001", "branch_id": null, "role": "owner" },
+    { "user_id": "00000000-0000-4000-8000-000000000003", "restaurant_id": "10000000-0000-4000-8000-000000000001", "branch_id": "20000000-0000-4000-8000-000000000001", "role": "cashier" },
+    { "user_id": "00000000-0000-4000-8000-000000000004", "restaurant_id": "10000000-0000-4000-8000-000000000001", "branch_id": "20000000-0000-4000-8000-000000000001", "role": "kitchen" }
+  ]
+}
