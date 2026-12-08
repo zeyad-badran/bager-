@@ -6,6 +6,8 @@
  * Module:   e2e support (apps/web/e2e)
  * Serves:   FR-02, FR-03, AT-11, FR-18 · slice 04 Acceptance (Playwright smoke "with a small in-memory fake like slice 03b's")
  *           · FR-11 slice 05 (board reads; POST /__test__/orders lets a test add an order and watch the board poll it in)
+ *           · FR-06, FR-10, AT-09 slice 05b (stand-ins for create_manual_order() and transition_order() with the same
+ *           checks and SQLSTATEs: 42501, PT422, 23514, PT409; the real functions are proved by supabase/tests)
  * Protects: TEST ONLY, never imported by product code; the app reaches it because playwright.config.ts points
  *           NEXT_PUBLIC_SUPABASE_URL at it. The real RLS is proved by supabase/tests/fr02_staff_context_rls.sql and
  *           real Auth by the manual test; this fake models only what the pages need.
@@ -107,6 +109,52 @@ function query(rowsIn, params) {
   return columns.includes("*") ? rows : rows.map((row) => Object.fromEntries(columns.map((c) => [c, row[c]])));
 }
 
+/** Blueprint §5.1, as private.is_order_transition_allowed (migration 20261123100300). */
+const ALLOWED_MOVES = { new: ["preparing", "cancelled"], preparing: ["ready", "cancelled"], ready: ["collected"], collected: [], cancelled: [] };
+const ORDER_WRITERS = ["owner", "manager", "cashier", "kitchen"];
+/** orders_ticket_number_length: char_length(btrim(ticket_number)) between 1 and 20. */
+const TICKET_MAX = 20;
+
+/** private.has_branch_role(...) with the order writers' roles. */
+function canWriteBranch(user, branch) {
+  return DATA.memberships.some(
+    (m) => m.user_id === user?.id && m.restaurant_id === branch.restaurant_id && (m.branch_id === null || m.branch_id === branch.id) && ORDER_WRITERS.includes(m.role),
+  );
+}
+
+/** The two SECURITY DEFINER functions: same checks in the same order, same SQLSTATEs, one orders row back. */
+function callFunction(name, args, user) {
+  const fail = (status, code, message) => ({ status, body: { code, message, details: null, hint: null } });
+  if (name === "create_manual_order") {
+    const branch = DATA.branches.find((b) => b.id === args.p_branch_id);
+    if (!branch || !canWriteBranch(user, branch)) return fail(403, "42501", "branch not found or not permitted");
+    if (!branch.is_active) return fail(400, "PT422", "branch is inactive");
+    const ticket = String(args.p_ticket_number ?? "");
+    if (ticket.trim().length < 1 || ticket.trim().length > TICKET_MAX) return fail(400, "23514", "orders_ticket_number_length");
+    const now = new Date().toISOString();
+    const row = { id: randomUUID(), restaurant_id: branch.restaurant_id, branch_id: branch.id, ticket_number: ticket, status: "new", version: 1, source: "manual", created_at: now, updated_at: now, ready_at: null, closed_at: null };
+    orders.push(row);
+    return { status: 200, body: row };
+  }
+  if (name === "transition_order") {
+    const order = orders.find((o) => o.id === args.p_order_id);
+    const branch = order && DATA.branches.find((b) => b.id === order.branch_id);
+    if (!order || !branch || !canWriteBranch(user, branch)) return fail(403, "42501", "order not found or not permitted");
+    if (order.version !== args.p_expected_version) return fail(409, "PT409", "order changed since it was read");
+    if (!ALLOWED_MOVES[order.status].includes(args.p_to_status)) return fail(400, "PT422", "transition is not allowed");
+    const now = new Date().toISOString();
+    Object.assign(order, {
+      status: args.p_to_status,
+      version: order.version + 1,
+      updated_at: now,
+      ready_at: args.p_to_status === "ready" ? now : order.ready_at,
+      closed_at: ["collected", "cancelled"].includes(args.p_to_status) ? now : order.closed_at,
+    });
+    return { status: 200, body: order };
+  }
+  return fail(404, "PGRST202", "function not found");
+}
+
 function readJson(request) {
   return new Promise((resolve) => {
     let body = "";
@@ -170,6 +218,12 @@ const server = createServer(async (request, response) => {
     const row = { id: randomUUID(), restaurant_id: branch.restaurant_id, branch_id: branch.id, ticket_number: body.ticket_number, status: "new", version: 1, source: "manual", created_at: now, updated_at: now, ready_at: null, closed_at: null };
     orders.push(row);
     return send(response, 201, row);
+  }
+
+  const fn = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(path)?.[1];
+  if (request.method === "POST" && fn) {
+    const result = callFunction(fn, await readJson(request), bearerUser(request));
+    return send(response, result.status, result.body);
   }
 
   const table = /^\/rest\/v1\/([a-z_]+)$/.exec(path)?.[1];

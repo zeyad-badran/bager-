@@ -70,6 +70,12 @@ function setup({ context = CASHIER, orders = [ORDER_42], failContext = false, fa
       if (failReader) throw new Error("database down");
       return orders;
     },
+    async listOpenOrders() {
+      return orders;
+    },
+    async findBoardOrder() {
+      return null;
+    },
   };
   const service = createBoardService({
     getContext: async () => {

@@ -15,10 +15,14 @@ import type { StaffBoardSettings } from "./board-settings";
 import type { BoardOrder } from "./board-view";
 import { findAccessibleBranch, type AccessibleBranch, type StaffContext } from "./staff-context";
 
-/** The read the board needs; implemented over the user-session client by staff-orders-repository.ts. */
+/** The reads the board needs; implemented over the user-session client by staff-orders-repository.ts. RLS applies. */
 export interface StaffOrdersReader {
-  /** Open orders of the branch plus those closed at or after `closedSince` (ISO-8601 UTC). RLS applies. */
+  /** Open orders of the branch plus those closed at or after `closedSince` (ISO-8601 UTC). */
   listBoardOrders(branchId: string, closedSince: string): Promise<readonly BoardOrder[]>;
+  /** Open orders only (new, preparing, ready): the duplicate-number check (slice 05b). */
+  listOpenOrders(branchId: string): Promise<readonly BoardOrder[]>;
+  /** One order, only if it belongs to `branchId` and the person may read it; null otherwise (slice 05b). */
+  findBoardOrder(branchId: string, orderId: string): Promise<BoardOrder | null>;
 }
 
 /** What GET orders returns. `pollAfterMs` is the server's setting (ADR-0007), never a page constant. */

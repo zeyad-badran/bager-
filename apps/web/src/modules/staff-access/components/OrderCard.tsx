@@ -6,10 +6,14 @@
  *           FR-18 (branch time zone, EN/AR, LTR/RTL) · WCAG 2.2 AA (never colour alone: "Delayed" has an icon and a
  *           word) · slice 05 item 3
  *
- * Read-only in this PR: the action buttons arrive with the write routes in the next PR (slice 05 cut).
+ * Buttons (slice 05b): one primary button for the next step and, on NEW and PREPARING, a secondary "Cancel order".
+ * Which ones appear comes from board-commands.ts (a mirror of orders/transitions.ts); the database decides for real.
+ * "Mark collected" and "Cancel order" only OPEN a confirmation; they never change the order with one tap.
  */
 import { TriangleAlert } from "lucide-react";
-import { formatMessage, translate, type Locale } from "../../shared";
+import type { OrderStatus } from "../../orders";
+import { formatMessage, translate, type Locale, type MessageKey } from "../../shared";
+import { cardActions } from "../board-commands";
 import { elapsedMinutes, formatBranchTime, isDelayed, type BoardOrder } from "../board-view";
 
 function elapsedLabel(locale: Locale, createdAt: string, now: Date): string {
@@ -17,11 +21,70 @@ function elapsedLabel(locale: Locale, createdAt: string, now: Date): string {
   return minutes === 0 ? translate(locale, "staff.board.elapsedNow") : formatMessage(locale, "staff.board.elapsed", { minutes: String(minutes) });
 }
 
+const STEP_LABEL: Partial<Record<OrderStatus, MessageKey>> = {
+  preparing: "staff.board.action.startPreparing",
+  ready: "staff.board.action.markReady",
+  collected: "staff.board.action.markCollected",
+};
+
+/** What the card's buttons ask for; the board opens confirmations or sends the write. */
+export interface CardControls {
+  readonly isBusy: boolean;
+  readonly onStep: (order: BoardOrder, to: OrderStatus) => void;
+  readonly onCancel: (order: BoardOrder) => void;
+}
+
 function sourceLabel(locale: Locale, source: string): string {
   return source === "manual" ? translate(locale, "staff.board.source.manual") : source;
 }
 
-export function OrderCard({ order, locale, timeZone, now }: { order: BoardOrder; locale: Locale; timeZone: string; now: Date }) {
+interface OrderCardProps {
+  order: BoardOrder;
+  locale: Locale;
+  timeZone: string;
+  now: Date;
+  /** Absent for read-only roles: no buttons at all. */
+  controls?: CardControls;
+}
+
+function CardButtons({ order, locale, controls }: { order: BoardOrder; locale: Locale; controls: CardControls }) {
+  const actions = cardActions(order.status);
+  const forOrder = (label: MessageKey) => formatMessage(locale, "staff.board.action.forOrder", { action: translate(locale, label), number: order.ticketNumber });
+  const nextLabel = actions.next === null ? undefined : STEP_LABEL[actions.next];
+  return (
+    <div className="flex flex-wrap gap-2 px-3 pb-3">
+      {actions.next !== null && nextLabel !== undefined ? (
+        <button
+          type="button"
+          disabled={controls.isBusy}
+          aria-busy={controls.isBusy}
+          aria-label={forOrder(nextLabel)}
+          onClick={() => actions.next !== null && controls.onStep(order, actions.next)}
+          className={`inline-flex min-h-14 flex-1 basis-40 items-center justify-center rounded-xl px-4 text-lg font-bold text-white focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-wait disabled:opacity-60 ${
+            actions.next === "collected" ? "bg-green-700 hover:bg-green-800 focus-visible:outline-green-800" : "bg-slate-900 hover:bg-slate-700 focus-visible:outline-teal-700"
+          }`}
+          data-testid="step-button"
+        >
+          {translate(locale, nextLabel)}
+        </button>
+      ) : null}
+      {actions.canCancel ? (
+        <button
+          type="button"
+          disabled={controls.isBusy}
+          aria-label={forOrder("staff.board.action.cancel")}
+          onClick={() => controls.onCancel(order)}
+          className="inline-flex min-h-14 items-center justify-center rounded-xl border-2 border-slate-300 bg-white px-4 font-semibold text-red-800 hover:border-red-300 hover:bg-red-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-red-800 disabled:opacity-60"
+          data-testid="cancel-button"
+        >
+          {translate(locale, "staff.board.action.cancel")}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export function OrderCard({ order, locale, timeZone, now, controls }: OrderCardProps) {
   const delayed = isDelayed(order, now);
   return (
     <li
@@ -54,6 +117,7 @@ export function OrderCard({ order, locale, timeZone, now }: { order: BoardOrder;
             </span>
           ) : null}
         </div>
+        {controls ? <CardButtons order={order} locale={locale} controls={controls} /> : null}
       </article>
     </li>
   );

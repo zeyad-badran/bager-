@@ -10,7 +10,9 @@
  *
  * COPY of claims/polling.ts (slice 03), as slice 05 allows when reuse "needs more than an export": the claims
  * module's public index also carries its server wiring, which would put a crypto polyfill in the staff page's
- * bundle. Differences: no "order ended" stop (a board never ends), and two stop reasons instead of one.
+ * bundle. Differences: no "order ended" stop (a board never ends), two stop reasons instead of one, and a "refresh"
+ * event (slice 05b): after a write the board polls at once, and if a poll is already in flight, once more as soon as it
+ * answers, because that answer may have been read before the write committed.
  */
 
 /** Longest wait between polls after repeated errors (ADR-0007: "capped, say 60 s"). */
@@ -31,6 +33,7 @@ export type BoardPollEvent =
   | { readonly type: "start" }
   | { readonly type: "timer" }
   | { readonly type: "focus" }
+  | { readonly type: "refresh" } // a write just finished (slice 05b)
   | { readonly type: "online" }
   | { readonly type: "offline" }
   | { readonly type: "visibility"; readonly visible: boolean }
@@ -53,6 +56,8 @@ export interface BoardPollState {
   /** Errors in a row since the last good answer. */
   readonly errorCount: number;
   readonly inFlight: boolean;
+  /** A refresh arrived during a poll: poll again as soon as that poll answers (CONCURRENCY). */
+  readonly refreshQueued: boolean;
   readonly stopped: BoardStopReason | null;
   /** True while errors continue: the page shows a calm "Reconnecting…" line and keeps the last REAL board. */
   readonly isReconnecting: boolean;
@@ -62,7 +67,7 @@ type Step = { state: BoardPollState; action: BoardPollAction };
 
 /** The state before the first event; `pollAfterMs` comes from the server's first answer (rendered with the page). */
 export function initialBoardPollState(start: { visible: boolean; online: boolean; pollAfterMs: number }): BoardPollState {
-  return { ...start, errorCount: 0, inFlight: false, stopped: null, isReconnecting: false };
+  return { ...start, errorCount: 0, inFlight: false, refreshQueued: false, stopped: null, isReconnecting: false };
 }
 
 const NONE: BoardPollAction = { kind: "none" };
@@ -77,9 +82,16 @@ function pollIfAllowed(state: BoardPollState): Step {
 
 function waitAfterAnswer(state: BoardPollState, random: () => number): BoardPollAction {
   if (!canPoll(state)) return PAUSE;
+  if (state.refreshQueued) return { kind: "poll-now" };
   if (state.errorCount === 0) return { kind: "wait", ms: state.pollAfterMs };
   const backoff = Math.min(BOARD_MAX_BACKOFF_MS, state.pollAfterMs * BACKOFF_FACTOR ** state.errorCount);
   return { kind: "wait", ms: Math.round(backoff * (MIN_JITTER_SHARE + (1 - MIN_JITTER_SHARE) * random())) };
+}
+
+/** A queued refresh turns the next wait into an immediate poll, which is then in flight. */
+function settle(state: BoardPollState, action: BoardPollAction): Step {
+  if (action.kind !== "poll-now") return { state, action };
+  return { state: { ...state, inFlight: true, refreshQueued: false }, action };
 }
 
 function applyResult(state: BoardPollState, result: BoardPollResult, random: () => number): Step {
@@ -92,11 +104,11 @@ function applyResult(state: BoardPollState, result: BoardPollResult, random: () 
     case "not-modified": {
       const pollAfterMs = result.kind === "ok" ? result.pollAfterMs : settled.pollAfterMs;
       const next = { ...settled, pollAfterMs, errorCount: 0, isReconnecting: false };
-      return { state: next, action: waitAfterAnswer(next, random) };
+      return settle(next, waitAfterAnswer(next, random));
     }
     case "error": {
       const next = { ...settled, errorCount: settled.errorCount + 1, isReconnecting: true };
-      return { state: next, action: waitAfterAnswer(next, random) };
+      return settle(next, waitAfterAnswer(next, random));
     }
   }
 }
@@ -111,6 +123,8 @@ export function nextBoardPollStep(state: BoardPollState, event: BoardPollEvent, 
     case "timer":
     case "focus":
       return pollIfAllowed(state);
+    case "refresh":
+      return state.inFlight ? { state: { ...state, refreshQueued: true }, action: NONE } : pollIfAllowed(state);
     case "visibility":
       return pollIfAllowed({ ...state, visible: event.visible });
     case "online":

@@ -6,7 +6,7 @@
  *           public.orders is already readable by staff of the branch (orders_member_select, RLS)")
  * Protects: SECURITY: reads only, through the user-session client, so RLS decides which rows come back. No staff
  *           code writes a table directly (scripts/check-module-boundaries.mjs, rule STAFF-WRITE); writes go through
- *           create_manual_order() / transition_order() in the next slice. The service-role key is never used here.
+ *           create_manual_order() / transition_order() (staff-order-writer.ts). The service-role key is never used here.
  *           Only the columns the board needs are selected; an order holds no customer data.
  */
 import { isOrderStatus } from "../orders";
@@ -20,13 +20,14 @@ const BOARD_COLUMNS = "id, ticket_number, status, version, source, created_at, u
 const OPEN_STATUSES = ["new", "preparing", "ready"] as const;
 
 /** Postgres prints "…+00:00" with microseconds; the board works with one UTC form ("…Z"). */
-function utc(value: string, key: string): string {
+export function utc(value: string, key: string): string {
   const time = Date.parse(value);
   if (Number.isNaN(time)) throw new StaffRepositoryError(`unexpected ${key}`);
   return new Date(time).toISOString();
 }
 
-function toBoardOrder(row: Row): BoardOrder {
+/** Check one orders row and convert it to the board's shape (shared with staff-order-writer.ts). */
+export function toBoardOrder(row: Row): BoardOrder {
   const status = row.status;
   if (!isOrderStatus(status)) throw new StaffRepositoryError("unexpected status");
   if (typeof row.version !== "number" || !Number.isInteger(row.version)) throw new StaffRepositoryError("unexpected version");
@@ -45,11 +46,21 @@ function toBoardOrder(row: Row): BoardOrder {
 
 /** Build the reader around a user-session client (one per request). */
 export function createStaffOrdersRepository(client: StaffSupabaseClient): StaffOrdersReader {
+  const openOrders = (branchId: string) =>
+    client.from("orders").select(BOARD_COLUMNS).eq("branch_id", branchId).in("status", [...OPEN_STATUSES]).order("created_at");
   return {
+    async listOpenOrders(branchId) {
+      return rows("orders", await openOrders(branchId)).map(toBoardOrder);
+    },
+    async findBoardOrder(branchId, orderId) {
+      // SECURITY: filtered by branch too, so an order of another branch (even one the person can read) is "not found".
+      const [first] = rows("orders", await client.from("orders").select(BOARD_COLUMNS).eq("id", orderId).eq("branch_id", branchId).limit(1));
+      return first === undefined ? null : toBoardOrder(first);
+    },
     async listBoardOrders(branchId, closedSince) {
       // Two simple queries instead of one `or=(…)` filter: no quoting of timestamps inside a PostgREST expression.
       const [open, closed] = await Promise.all([
-        client.from("orders").select(BOARD_COLUMNS).eq("branch_id", branchId).in("status", [...OPEN_STATUSES]).order("created_at"),
+        openOrders(branchId),
         client.from("orders").select(BOARD_COLUMNS).eq("branch_id", branchId).gte("closed_at", closedSince).order("created_at"),
       ]);
       return [...rows("orders", open), ...rows("orders", closed)].map(toBoardOrder);

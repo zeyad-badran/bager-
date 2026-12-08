@@ -37,6 +37,24 @@
       "email": "beta.cashier@example.test",
       "displayName": "Beta Cashier",
       "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000021",
+      "email": "gamma.cashier@example.test",
+      "displayName": "Gamma Cashier",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000022",
+      "email": "gamma.kitchen@example.test",
+      "displayName": "Gamma Kitchen",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000023",
+      "email": "gamma.auditor@example.test",
+      "displayName": "Gamma Auditor",
+      "preferredLocale": null
     }
   ],
   "restaurants": [
@@ -47,6 +65,10 @@
     {
       "id": "10000000-0000-4000-8000-000000000002",
       "name": "Beta Cafe"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "Gamma Grill"
     }
   ],
   "branches": [
@@ -75,6 +97,20 @@
       "id": "20000000-0000-4000-8000-000000000012",
       "restaurant_id": "10000000-0000-4000-8000-000000000002",
       "name": "Beta Old Town",
+      "is_active": false,
+      "time_zone": "Asia/Amman"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000021",
+      "restaurant_id": "10000000-0000-4000-8000-000000000003",
+      "name": "Gamma Harbour",
+      "is_active": true,
+      "time_zone": "Asia/Amman"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000022",
+      "restaurant_id": "10000000-0000-4000-8000-000000000003",
+      "name": "Gamma Pier",
       "is_active": false,
       "time_zone": "Asia/Amman"
     }
@@ -109,6 +145,24 @@
       "restaurant_id": "10000000-0000-4000-8000-000000000002",
       "branch_id": "20000000-0000-4000-8000-000000000012",
       "role": "cashier"
+    },
+    {
+      "user_id": "00000000-0000-4000-8000-000000000021",
+      "restaurant_id": "10000000-0000-4000-8000-000000000003",
+      "branch_id": null,
+      "role": "cashier"
+    },
+    {
+      "user_id": "00000000-0000-4000-8000-000000000022",
+      "restaurant_id": "10000000-0000-4000-8000-000000000003",
+      "branch_id": null,
+      "role": "kitchen"
+    },
+    {
+      "user_id": "00000000-0000-4000-8000-000000000023",
+      "restaurant_id": "10000000-0000-4000-8000-000000000003",
+      "branch_id": null,
+      "role": "auditor"
     }
   ],
   "orders": [

@@ -1,28 +1,34 @@
 /**
- * The queue board: NEW, PREPARING and READY columns (one column at a time with a tab bar on a phone), ticket
- * search, "Recently closed", read-only and inactive states, live updates by polling, and polite announcements.
+ * The queue board: NEW, PREPARING and READY columns (one column at a time with a tab bar on a phone), the add-order
+ * field, the status buttons with their confirmations, ticket search, "Recently closed", read-only and inactive
+ * states, live updates by polling, and polite announcements.
  *
  * Module:   staff-access
  * Serves:   FR-11 (staff queue board), FR-10 (columns follow blueprint §5.1), AT-09 (no optimistic UI: the board shows
  *           only server answers), FR-18 (EN/AR, LTR/RTL with logical properties) · ADR-0007 (polling, no Realtime)
  *           · WCAG 2.2 AA (44 px targets, visible focus, never colour alone, aria-live="polite") · slice 05 item 3
  *
- * Read-only in this PR (slice 05 cut approved by the owner): the add field, the action buttons and their
- * confirmations arrive with the write routes in the next PR.
+ * Writes (slice 05b): every write sends the version the card showed; the board then refreshes from the server, so a
+ * card moves only when the server has answered (no optimistic UI). Conflicts show a message, never a retry (AT-09).
+ * Inactive branch (owner decision 2026-12-09): the status buttons stay, only the add field is disabled.
  */
 "use client";
 
-import { ChefHat, CircleCheck, Clock, Eye, Ban, type LucideIcon } from "lucide-react";
+import { ChefHat, CircleCheck, Clock, Eye, Ban, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { OrderStatus } from "../../orders";
 import { formatMessage, translate, type Locale, type MessageKey } from "../../shared";
 import type { BoardAccess } from "../board-access";
 import type { BoardBody } from "../board-service";
 import { STAFF_BOARD_SETTINGS } from "../board-settings";
-import { BOARD_COLUMNS, describeBoardChanges, layoutBoard, matchesTicketSearch, type BoardChange, type BoardColumn } from "../board-view";
+import { BOARD_COLUMNS, describeBoardChanges, layoutBoard, matchesTicketSearch, type BoardChange, type BoardColumn, type BoardOrder } from "../board-view";
 import { STAFF_PATHS } from "../staff-route-rule";
-import { OrderCard } from "./OrderCard";
+import { AddOrderForm } from "./AddOrderForm";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { OrderCard, type CardControls } from "./OrderCard";
 import { RecentlyClosed } from "./RecentlyClosed";
+import { ADD_COMMAND, useBoardCommands, type BoardFeedback } from "./useBoardCommands";
 import { useBoardPolling } from "./useBoardPolling";
 
 /** The same hue and icon per status as the customer's phone (claims/status-view.ts), so both read the state alike. */
@@ -72,6 +78,30 @@ function useAnnouncement(locale: Locale, orders: BoardBody["orders"]): string {
   return text;
 }
 
+/** The confirmation that is open, with the order AS THE CARD SHOWED IT (its version goes with the write, AT-09). */
+type PendingConfirmation = { readonly kind: "collect" | "cancel"; readonly order: BoardOrder } | null;
+
+/** Messages after a write stay on screen (fixed at the bottom, so a phone user sees them wherever they scrolled). */
+function FeedbackBar({ locale, feedback, onClose }: { locale: Locale; feedback: BoardFeedback | null; onClose: () => void }) {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 flex justify-center p-3" role="alert" data-testid="board-feedback">
+      {feedback ? (
+        <p key={feedback.serial} className="pointer-events-auto flex max-w-xl items-center gap-3 rounded-xl border-2 border-slate-900 bg-white px-4 py-3 text-lg font-semibold text-slate-950 shadow-lg">
+          <span>{translate(locale, feedback.message)}</span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={translate(locale, "staff.board.confirm.back")}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-slate-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            <X aria-hidden="true" className="size-5" />
+          </button>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 interface QueueBoardProps {
   locale: Locale;
   branchId: string;
@@ -83,7 +113,9 @@ interface QueueBoardProps {
 }
 
 export function QueueBoard({ locale, branchId, timeZone, initial, initialEtag, renderedAt, access }: QueueBoardProps) {
-  const { board, isReconnecting, stopped } = useBoardPolling(branchId, initial, initialEtag);
+  const { board, isReconnecting, stopped, refresh } = useBoardPolling(branchId, initial, initialEtag);
+  const commands = useBoardCommands(branchId, refresh);
+  const [pending, setPending] = useState<PendingConfirmation>(null);
   const now = useNow(renderedAt);
   const spoken = useAnnouncement(locale, board.orders);
   const [query, setQuery] = useState("");
@@ -93,6 +125,25 @@ export function QueueBoard({ locale, branchId, timeZone, initial, initialEtag, r
   const layout = useMemo(() => layoutBoard(board.orders), [board.orders]);
   const visible = (column: BoardColumn) => layout.columns[column].filter((order) => matchesTicketSearch(order.ticketNumber, query));
   const hasSearchResult = BOARD_COLUMNS.some((column) => visible(column).length > 0);
+
+  const { moveOrder, isBusy } = commands;
+  const onStep = useCallback(
+    (order: BoardOrder, to: OrderStatus) => {
+      // ADR-0006: handing over is a deliberate second tap after checking the receipt, never one tap on the card.
+      if (to === "collected") setPending({ kind: "collect", order });
+      else void moveOrder(order.id, order.version, to);
+    },
+    [moveOrder],
+  );
+  const onCancel = useCallback((order: BoardOrder) => setPending({ kind: "cancel", order }), []);
+  const controlsFor = (order: BoardOrder): CardControls | undefined =>
+    access.canChangeStatus ? { isBusy: isBusy(order.id), onStep, onCancel } : undefined;
+
+  async function confirmPending() {
+    if (pending === null) return;
+    await moveOrder(pending.order.id, pending.order.version, pending.kind === "collect" ? "collected" : "cancelled");
+    setPending(null);
+  }
 
   if (stopped !== null) {
     const signedOut = stopped === "signed-out";
@@ -110,14 +161,14 @@ export function QueueBoard({ locale, branchId, timeZone, initial, initialEtag, r
   }
 
   return (
-    <div className="flex flex-col gap-4" data-testid="queue-board">
-      {access.readOnlyReason === "inactive" ? (
+    <div className="flex flex-col gap-4 pb-24" data-testid="queue-board">
+      {access.isInactive ? (
         <p role="status" className="flex items-center gap-2 rounded-xl border-2 border-slate-400 bg-slate-100 px-4 py-3 text-lg font-semibold text-slate-900" data-testid="inactive-banner">
           <Ban aria-hidden="true" className="size-5 shrink-0" />
           {translate(locale, "staff.board.inactive")}
         </p>
       ) : null}
-      {access.readOnlyReason === "role" ? (
+      {access.isReadOnly ? (
         <p className="flex flex-wrap items-center gap-2 text-slate-700" data-testid="read-only">
           <span className="inline-flex items-center gap-1 rounded-md border border-slate-400 bg-white px-2 py-0.5 font-semibold text-slate-900">
             <Eye aria-hidden="true" className="size-4" />
@@ -125,6 +176,11 @@ export function QueueBoard({ locale, branchId, timeZone, initial, initialEtag, r
           </span>
           {translate(locale, "staff.board.readOnlyHint")}
         </p>
+      ) : null}
+
+      {/* Roles that may change orders see the field; in an inactive branch it is shown disabled with its reason. */}
+      {!access.isReadOnly ? (
+        <AddOrderForm locale={locale} isEnabled={access.canAddOrders} isBusy={isBusy(ADD_COMMAND)} orders={board.orders} onAdd={commands.addOrder} />
       ) : null}
 
       <div className="flex flex-col gap-1">
@@ -201,7 +257,7 @@ export function QueueBoard({ locale, branchId, timeZone, initial, initialEtag, r
               ) : (
                 <ul className="flex flex-col gap-3">
                   {orders.map((order) => (
-                    <OrderCard key={order.id} order={order} locale={locale} timeZone={timeZone} now={now} />
+                    <OrderCard key={order.id} order={order} locale={locale} timeZone={timeZone} now={now} controls={controlsFor(order)} />
                   ))}
                 </ul>
               )}
@@ -211,6 +267,40 @@ export function QueueBoard({ locale, branchId, timeZone, initial, initialEtag, r
       </div>
 
       <RecentlyClosed orders={layout.recentlyClosed} locale={locale} timeZone={timeZone} />
+
+      <ConfirmDialog
+        open={pending?.kind === "collect"}
+        title={translate(locale, "staff.board.collect.title")}
+        confirmLabel={translate(locale, "staff.board.collect.confirm")}
+        backLabel={translate(locale, "staff.board.confirm.back")}
+        tone="primary"
+        isBusy={pending !== null && isBusy(pending.order.id)}
+        onConfirm={() => void confirmPending()}
+        onClose={() => setPending(null)}
+        testId="collect-dialog"
+      >
+        {/* The receipt check (ADR-0006): the number as large as the screen allows, then the instruction. */}
+        <p dir="ltr" className="text-center text-8xl leading-none font-black tracking-tight break-all tabular-nums sm:text-9xl" data-testid="collect-number">
+          {pending?.order.ticketNumber}
+        </p>
+        <p className="text-center text-xl font-semibold">{translate(locale, "staff.board.collect.check")}</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={pending?.kind === "cancel"}
+        title={formatMessage(locale, "staff.board.cancel.title", { number: pending?.order.ticketNumber ?? "" })}
+        confirmLabel={translate(locale, "staff.board.cancel.confirm")}
+        backLabel={translate(locale, "staff.board.cancel.keep")}
+        tone="danger"
+        isBusy={pending !== null && isBusy(pending.order.id)}
+        onConfirm={() => void confirmPending()}
+        onClose={() => setPending(null)}
+        testId="cancel-dialog"
+      >
+        <p className="text-lg">{translate(locale, "staff.board.cancel.body")}</p>
+      </ConfirmDialog>
+
+      <FeedbackBar locale={locale} feedback={commands.feedback} onClose={commands.clearFeedback} />
     </div>
   );
 }

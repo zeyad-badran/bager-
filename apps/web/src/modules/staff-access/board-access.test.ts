@@ -5,6 +5,8 @@
  * Serves:   AT-06 (role rule as a UI hint: every staff role except auditor may change orders), AT-05, FR-03, FR-02
  *           (branch-scoped staff on their own branch only), FR-11 (inactive branch banner) · slice 05 item 3
  *           ("Auditors see the board read-only", "Inactive branch"), Acceptance ("the UI hints for every role")
+ *           · owner decision 2026-12-09 (slice 05b): in an inactive branch the status buttons still work; only adding
+ *           orders is off
  *
  * SECURITY: these are hints. create_manual_order() and transition_order() decide for real (migration 20261123100300).
  */
@@ -38,22 +40,31 @@ function contextWith(role: StaffRole, branchId: string | null): StaffContext {
   };
 }
 
+const FULL = { canAddOrders: true, canChangeStatus: true, isInactive: false, isReadOnly: false };
+const AUDITOR = { canAddOrders: false, canChangeStatus: false, isInactive: false, isReadOnly: true };
+
 describe("AT-06 board hints for every role", () => {
-  it("owner, manager, cashier and kitchen may change orders; the auditor sees a read-only board", () => {
+  it("owner, manager, cashier and kitchen may add and move orders; the auditor sees a read-only board", () => {
     for (const role of ["owner", "manager", "cashier", "kitchen"] as const) {
-      assert.deepEqual(boardAccess(contextWith(role, null), branch(DOWNTOWN)), { canChangeOrders: true, readOnlyReason: null }, role);
-      assert.deepEqual(boardAccess(contextWith(role, DOWNTOWN), branch(DOWNTOWN)), { canChangeOrders: true, readOnlyReason: null }, `${role} (branch)`);
+      assert.deepEqual(boardAccess(contextWith(role, null), branch(DOWNTOWN)), FULL, role);
+      assert.deepEqual(boardAccess(contextWith(role, DOWNTOWN), branch(DOWNTOWN)), FULL, `${role} (branch)`);
     }
-    assert.deepEqual(boardAccess(contextWith("auditor", null), branch(DOWNTOWN)), { canChangeOrders: false, readOnlyReason: "role" });
+    assert.deepEqual(boardAccess(contextWith("auditor", null), branch(DOWNTOWN)), AUDITOR);
   });
 
   it("FR-02 a branch-scoped role counts only on its own branch", () => {
-    assert.equal(boardAccess(contextWith("cashier", DOWNTOWN), branch(AIRPORT)).canChangeOrders, false);
+    assert.deepEqual(boardAccess(contextWith("cashier", DOWNTOWN), branch(AIRPORT)), AUDITOR);
   });
 
-  it("an inactive branch is read-only for everyone, with its own reason (the banner)", () => {
-    assert.deepEqual(boardAccess(contextWith("owner", null), branch(DOWNTOWN, false)), { canChangeOrders: false, readOnlyReason: "inactive" });
-    assert.deepEqual(boardAccess(contextWith("auditor", null), branch(DOWNTOWN, false)), { canChangeOrders: false, readOnlyReason: "inactive" });
+  it("owner decision 2026-12-09: an inactive branch keeps the status buttons and turns off only adding orders", () => {
+    for (const role of ["owner", "manager", "cashier", "kitchen"] as const) {
+      assert.deepEqual(
+        boardAccess(contextWith(role, null), branch(DOWNTOWN, false)),
+        { canAddOrders: false, canChangeStatus: true, isInactive: true, isReadOnly: false },
+        role,
+      );
+    }
+    assert.deepEqual(boardAccess(contextWith("auditor", null), branch(DOWNTOWN, false)), { ...AUDITOR, isInactive: true });
   });
 
   it("memberships in another restaurant never count", () => {
@@ -61,6 +72,6 @@ describe("AT-06 board hints for every role", () => {
       ...contextWith("owner", null),
       memberships: [{ restaurantId: "10000000-0000-4000-8000-000000000002", branchId: null, role: "owner", restaurantName: "Beta Cafe" }],
     };
-    assert.equal(boardAccess(other, branch(DOWNTOWN)).canChangeOrders, false);
+    assert.deepEqual(boardAccess(other, branch(DOWNTOWN)), AUDITOR);
   });
 });

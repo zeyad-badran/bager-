@@ -1,18 +1,23 @@
 /**
- * Server wiring: getStaffContext() for staff pages and routes, and the board read service, built per request from
- * the user-session client.
+ * Server wiring: getStaffContext() for staff pages and routes, and the board read and write services, built per
+ * request from the user-session client.
  *
  * Module:   staff-access
  * Serves:   FR-02, FR-03, AT-02, AT-11 · slice 04 item 2 ("one server function, getStaffContext()") · FR-11 slice 05
- *           items 1 and 2 (board reads under the user's own session)
+ *           items 1 and 2 (board reads, and writes through create_manual_order() / transition_order(), under the
+ *           user's own session) · FR-06, FR-10, AT-09
  * Protects: one client and one context per request (React cache), so a page, its metadata and the board read never
  *           see two different answers, and a client is never shared between requests (@supabase/ssr requirement).
  *           The service-role key is never used here.
  */
 import { cache } from "react";
+import { createOrderService } from "../orders";
+import { createBoardActionRoutes, type BoardActionRoutes } from "./board-action-routes";
+import { createBoardActions, type BoardActions } from "./board-actions";
 import { createBoardRoutes, type BoardRoutes } from "./board-routes";
 import { createBoardService, type BoardService } from "./board-service";
 import { STAFF_BOARD_SETTINGS } from "./board-settings";
+import { createStaffOrderWriter } from "./staff-order-writer";
 import { createStaffOrdersRepository } from "./staff-orders-repository";
 import { createStaffRepository } from "./staff-repository";
 import { loadStaffContext, type StaffContext } from "./staff-context";
@@ -43,4 +48,18 @@ export function getBoardService(): BoardService {
 /** The board route handlers used by the files under app/api/staff/branches. */
 export function getBoardRoutes(): BoardRoutes {
   return createBoardRoutes(getBoardService);
+}
+
+/** The board write service for this request: the orders module's service over the user-session writer. */
+export function getBoardActions(): BoardActions {
+  return createBoardActions({
+    getContext: getStaffContext,
+    getOrders: async () => createStaffOrdersRepository(await getRequestClient()),
+    getOrderService: async () => createOrderService(createStaffOrderWriter(await getRequestClient())),
+  });
+}
+
+/** The write route handlers (POST orders, POST transition). */
+export function getBoardActionRoutes(): BoardActionRoutes {
+  return createBoardActionRoutes(getBoardActions);
 }
