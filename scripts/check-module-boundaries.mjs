@@ -15,6 +15,9 @@
  *                requirement in one glance.
  *   3. SERVICE-KEY  Only the claims repository may import `@supabase/supabase-js` or name
  *                `SUPABASE_SERVICE_ROLE_KEY` (slice 03 item 3: one file holds the service client).
+ *   4. USER-CLIENT  Only `staff-access/supabase-user-client.ts` may import `@supabase/ssr` (slice 04 item 1:
+ *                one file creates the staff user-session client), and customer code (the claims module and
+ *                the customer pages and routes) never imports the staff-access module.
  *
  * The logic lives in `findViolations` so it can be unit-tested (see the .test.mjs next to this
  * file); running the script directly prints the violations and exits 1 if there are any.
@@ -125,6 +128,37 @@ function checkServiceKey(file, source) {
   return violations;
 }
 
+/** The one file allowed to create the staff user-session client (slice 04). */
+const USER_CLIENT_FILE = path.join("modules", "staff-access", "supabase-user-client.ts");
+const USER_CLIENT_PACKAGE = "@supabase/ssr";
+const STAFF_MODULE = "staff-access";
+/** Customer code, relative to apps/web/src: it must never reach the staff user session. */
+const CUSTOMER_PATHS = [
+  path.join("modules", "claims"),
+  path.join("app", "api", "customer"),
+  path.join("app", "b"),
+  path.join("app", "order"),
+];
+
+function checkUserClient(file, source, srcRoot, modulesRoot) {
+  const violations = [];
+  const specifiers = importSpecifiers(source);
+  const importsSsr = specifiers.some((s) => s === USER_CLIENT_PACKAGE || s.startsWith(USER_CLIENT_PACKAGE + "/"));
+  if (importsSsr && !file.endsWith(path.sep + USER_CLIENT_FILE)) {
+    violations.push({ file, rule: "USER-CLIENT", message: `imports ${USER_CLIENT_PACKAGE}; only ${USER_CLIENT_FILE} may` });
+  }
+  const relative = path.relative(srcRoot, file);
+  const isCustomerCode = CUSTOMER_PATHS.some((p) => relative === p || relative.startsWith(p + path.sep));
+  const importsStaff = specifiers.some((s) => {
+    const target = resolveLocal(s, file, modulesRoot);
+    return target !== null && moduleOf(target, modulesRoot) === STAFF_MODULE;
+  });
+  if (isCustomerCode && importsStaff) {
+    violations.push({ file, rule: "USER-CLIENT", message: "customer code imports the staff-access module" });
+  }
+  return violations;
+}
+
 function checkHeader(file, source) {
   const header = source.match(/^(?:#!.*\n)?\s*\/\*\*[\s\S]*?\*\//)?.[0];
   if (!header) return [{ file, rule: "HEADER", message: "missing header comment (docs/code-style.md §1)" }];
@@ -134,7 +168,7 @@ function checkHeader(file, source) {
 
 /**
  * Check every source file under `<repoRoot>/apps/*​/src`.
- * @returns {{file: string, rule: "BOUNDARY" | "HEADER" | "SERVICE-KEY", message: string}[]}
+ * @returns {{file: string, rule: "BOUNDARY" | "HEADER" | "SERVICE-KEY" | "USER-CLIENT", message: string}[]}
  */
 export function findViolations(repoRoot) {
   const appsDir = path.join(repoRoot, "apps");
@@ -154,6 +188,7 @@ export function findViolations(repoRoot) {
         ...checkBoundaries(file, source, repoRoot, modulesRoot),
         ...checkHeader(file, source),
         ...checkServiceKey(file, source),
+        ...checkUserClient(file, source, path.join(appsDir, "web", "src"), modulesRoot),
       ];
     });
 }
@@ -162,7 +197,7 @@ function main() {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const violations = findViolations(repoRoot);
   if (violations.length === 0) {
-    console.log("Module boundaries, file headers and service-key confinement: OK");
+    console.log("Module boundaries, file headers, service-key and user-client confinement: OK");
     return;
   }
   for (const v of violations) {
