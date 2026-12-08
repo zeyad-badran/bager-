@@ -102,7 +102,7 @@ test.describe("FR-11 queue board (laptop)", () => {
     await expect(tickets(page, "new")).toHaveText(["42"]);
   });
 
-  test("an inactive branch loads read-only with a clear banner", async ({ page }) => {
+  test("an inactive branch shows a clear banner", async ({ page }) => {
     await signIn(page, "beta.cashier@example.test");
     await expect(page).toHaveURL(new RegExp(`/staff/${OLD_TOWN}$`));
     await expect(page.getByTestId("inactive-banner")).toHaveText(en["staff.board.inactive"]);

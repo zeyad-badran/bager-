@@ -70,3 +70,26 @@ describe("FR-11 board polling (ADR-0007)", () => {
     }
   });
 });
+
+describe("AT-09 refresh after a write (slice 05b)", () => {
+  it("a refresh polls at once when nothing is in flight", () => {
+    const idle = nextBoardPollStep(afterFirstPoll(), { type: "result", result: { kind: "not-modified" } }).state;
+    assert.deepEqual(nextBoardPollStep(idle, { type: "refresh" }).action, { kind: "poll-now" });
+  });
+
+  it("a refresh during a poll is queued, and runs as soon as that poll answers (the answer may predate the write)", () => {
+    const queued = nextBoardPollStep(afterFirstPoll(), { type: "refresh" });
+    assert.deepEqual(queued.action, { kind: "none" });
+    const answered = nextBoardPollStep(queued.state, { type: "result", result: { kind: "ok", pollAfterMs: POLL_MS } });
+    assert.deepEqual(answered.action, { kind: "poll-now" });
+    const settled = nextBoardPollStep(answered.state, { type: "result", result: { kind: "not-modified" } });
+    assert.deepEqual(settled.action, { kind: "wait", ms: POLL_MS });
+  });
+
+  it("a refresh is ignored once polling stopped, and waits while the page is hidden", () => {
+    const stopped = nextBoardPollStep(afterFirstPoll(), { type: "result", result: { kind: "signed-out" } }).state;
+    assert.deepEqual(nextBoardPollStep(stopped, { type: "refresh" }).action, { kind: "none" });
+    const hidden = nextBoardPollStep(start(), { type: "visibility", visible: false }).state;
+    assert.deepEqual(nextBoardPollStep(hidden, { type: "refresh" }).action, { kind: "pause" });
+  });
+});

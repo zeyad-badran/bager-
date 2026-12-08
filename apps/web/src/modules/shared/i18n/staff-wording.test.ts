@@ -40,6 +40,35 @@ describe("FR-18 staff i18n completeness", () => {
     assert.ok(!staffKeys.some((key) => key.startsWith("staff.placeholder.")), "the slice 04 placeholder texts are gone");
   });
 
+  it("FR-06, FR-10, AT-09 the board's action texts exist: add, duplicate warning, buttons, confirmations, errors", () => {
+    for (const key of [
+      "staff.board.add.label",
+      "staff.board.add.submit",
+      "staff.board.add.duplicate",
+      "staff.board.add.duplicateConfirm",
+      "staff.board.action.startPreparing",
+      "staff.board.action.markReady",
+      "staff.board.action.markCollected",
+      "staff.board.action.cancel",
+      "staff.board.collect.check",
+      "staff.board.collect.confirm",
+      "staff.board.cancel.title",
+      "staff.board.error.conflict",
+      "staff.board.error.invalidTransition",
+      "staff.board.error.invalidTicket",
+      "staff.board.error.notAllowed",
+    ] as const) {
+      assert.ok(staffKeys.includes(key), key);
+    }
+  });
+
+  it("the spec's exact English for the duplicate warning, the receipt check and the conflict", () => {
+    assert.equal(MESSAGES.en["staff.board.add.duplicate"], "This number is already open in this branch. A customer will not be able to follow either order.");
+    assert.equal(MESSAGES.en["staff.board.collect.check"], "Check that the customer's receipt shows this number");
+    assert.equal(MESSAGES.en["staff.board.error.conflict"], "This order was changed by someone else. Here is the latest.");
+    assert.equal(MESSAGES.en["staff.board.add.duplicateConfirm"], "Add anyway");
+  });
+
   it("every staff key has a non-empty Arabic text that differs from the English one", () => {
     const untranslated = staffKeys.filter((key) => !PLACEHOLDER_ONLY.has(key) && (!MESSAGES.ar[key]?.trim() || MESSAGES.ar[key] === MESSAGES.en[key]));
     assert.deepEqual(untranslated, []);
