@@ -36,6 +36,8 @@ export interface BranchRow {
   readonly restaurantId: string;
   readonly name: string;
   readonly isActive: boolean;
+  /** IANA zone; board times are shown in it (blueprint §8.2). */
+  readonly timeZone: string;
 }
 
 export interface ProfileRow {
@@ -59,6 +61,8 @@ export interface AccessibleBranch {
   readonly id: string;
   readonly name: string;
   readonly isActive: boolean;
+  /** IANA zone of the branch (slice 05: board times are shown in it). */
+  readonly timeZone: string;
   readonly restaurantId: string;
   readonly restaurantName: string;
   /** The person's roles that apply here (restaurant-wide ones and any for this branch). */
@@ -90,6 +94,7 @@ function accessibleBranches(
       id: branch.id,
       name: branch.name,
       isActive: branch.isActive,
+      timeZone: branch.timeZone,
       restaurantId: branch.restaurantId,
       restaurantName: restaurantNames.get(branch.restaurantId) ?? "",
       roles: memberships

@@ -4,7 +4,9 @@
  * Module:   identity
  * Serves:   FR-03 (roles and permissions), AT-02 / AT-11 (tenant isolation) · blueprint §8.3
  * Mirrors:  the RLS policies in migration 20261120100500 and the helper functions in
- *           20261120100300. Each rule below names the policy it copies.
+ *           20261120100300; the order rules mirror orders_member_select (20261123100200) and the role
+ *           check inside create_manual_order() / transition_order() (20261123100300). Each rule names its source.
+ *           Order rules: AT-06, slice 05 item 3 (owner decision 2026-11-21: every staff role except auditor).
  *
  * SECURITY: this file is a UI HINT (hide a button the person could not use anyway).
  *           It is NOT a security boundary. The database RLS policies and the server-side
@@ -13,7 +15,7 @@
  */
 import type { RoleGrant, StaffRole } from "./roles";
 
-/** Actions that the tenancy tables support today. Order and delivery permissions join with their modules. */
+/** Actions that the tenancy and order tables support today. Delivery permissions join with their module. */
 export const PERMISSIONS = [
   "restaurant.read",
   "restaurant.update",
@@ -26,6 +28,9 @@ export const PERMISSIONS = [
   "membership.read",
   "membership.manage",
   "audit.read",
+  "order.read",
+  "order.create",
+  "order.transition",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -46,6 +51,8 @@ interface Rule {
 }
 
 const OWNER_MANAGER: readonly StaffRole[] = ["owner", "manager"];
+/** Roles the order functions accept: every staff role except auditor (product owner, 2026-11-21). */
+const ORDER_WRITERS: readonly StaffRole[] = ["owner", "manager", "cashier", "kitchen"];
 
 const RULES: Readonly<Record<Permission, Rule>> = {
   // restaurants_member_select
@@ -70,6 +77,12 @@ const RULES: Readonly<Record<Permission, Rule>> = {
   "membership.manage": { scope: "restaurant-wide", roles: ["owner"] },
   // audit_logs_reader_select
   "audit.read": { scope: "restaurant-wide", roles: ["owner", "manager", "auditor"] },
+  // orders_member_select (private.can_access_branch: any role, restaurant-wide or this branch)
+  "order.read": { scope: "branch", roles: "any" },
+  // create_manual_order(): private.has_branch_role(..., owner/manager/cashier/kitchen)
+  "order.create": { scope: "branch", roles: ORDER_WRITERS },
+  // transition_order(): the same role check, inside the row lock
+  "order.transition": { scope: "branch", roles: ORDER_WRITERS },
 };
 
 function grantSatisfies(grant: RoleGrant, rule: Rule, targetBranchId: string | undefined): boolean {

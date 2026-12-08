@@ -6,7 +6,7 @@
  *           CLAUDE.md "Stack": each module under apps/web/src/modules/<name> exposes a public
  *           index.ts and other modules import ONLY through it.
  *
- * Three checks, all run by `pnpm check:boundaries` and by CI:
+ * Five checks, all run by `pnpm check:boundaries` and by CI:
  *   1. BOUNDARY  A file may import another module only through that module's `index`
  *                (`../orders`, never `../orders/state-machine`). Product code must never
  *                import from `spikes/` (spikes are throwaway).
@@ -18,6 +18,9 @@
  *   4. USER-CLIENT  Only `staff-access/supabase-user-client.ts` may import `@supabase/ssr` (slice 04 item 1:
  *                one file creates the staff user-session client), and customer code (the claims module and
  *                the customer pages and routes) never imports the staff-access module.
+ *   5. STAFF-WRITE  Staff code (the staff-access module, app/staff, app/api/staff) never writes a table directly
+ *                (`.from(...).insert/update/upsert/delete`): order writes go through create_manual_order() and
+ *                transition_order() only (slice 05 item 1, FR-10, AT-09).
  *
  * The logic lives in `findViolations` so it can be unit-tested (see the .test.mjs next to this
  * file); running the script directly prints the violations and exits 1 if there are any.
@@ -159,6 +162,19 @@ function checkUserClient(file, source, srcRoot, modulesRoot) {
   return violations;
 }
 
+/** Staff code, relative to apps/web/src (slice 05). */
+const STAFF_PATHS = [path.join("modules", STAFF_MODULE), path.join("app", "staff"), path.join("app", "api", "staff")];
+/** A direct table write in a supabase-js chain, e.g. `client.from("orders").update(...)` (newlines allowed). */
+const TABLE_WRITE = /\.from\(\s*(["'`])[^"'`]+\1\s*\)\s*\.\s*(insert|update|upsert|delete)\s*\(/;
+
+function checkStaffWrites(file, source, srcRoot) {
+  const relative = path.relative(srcRoot, file);
+  const isStaffCode = STAFF_PATHS.some((p) => relative === p || relative.startsWith(p + path.sep));
+  const write = isStaffCode ? TABLE_WRITE.exec(stripComments(source)) : null;
+  if (!write) return [];
+  return [{ file, rule: "STAFF-WRITE", message: `writes a table directly (.${write[2]}); use create_manual_order() or transition_order()` }];
+}
+
 function checkHeader(file, source) {
   const header = source.match(/^(?:#!.*\n)?\s*\/\*\*[\s\S]*?\*\//)?.[0];
   if (!header) return [{ file, rule: "HEADER", message: "missing header comment (docs/code-style.md §1)" }];
@@ -168,7 +184,7 @@ function checkHeader(file, source) {
 
 /**
  * Check every source file under `<repoRoot>/apps/*​/src`.
- * @returns {{file: string, rule: "BOUNDARY" | "HEADER" | "SERVICE-KEY" | "USER-CLIENT", message: string}[]}
+ * @returns {{file: string, rule: "BOUNDARY" | "HEADER" | "SERVICE-KEY" | "USER-CLIENT" | "STAFF-WRITE", message: string}[]}
  */
 export function findViolations(repoRoot) {
   const appsDir = path.join(repoRoot, "apps");
@@ -189,6 +205,7 @@ export function findViolations(repoRoot) {
         ...checkHeader(file, source),
         ...checkServiceKey(file, source),
         ...checkUserClient(file, source, path.join(appsDir, "web", "src"), modulesRoot),
+        ...checkStaffWrites(file, source, path.join(appsDir, "web", "src")),
       ];
     });
 }
@@ -197,7 +214,7 @@ function main() {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const violations = findViolations(repoRoot);
   if (violations.length === 0) {
-    console.log("Module boundaries, file headers, service-key and user-client confinement: OK");
+    console.log("Module boundaries, file headers, service-key and user-client confinement, no direct staff writes: OK");
     return;
   }
   for (const v of violations) {
