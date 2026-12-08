@@ -2,23 +2,203 @@
   "port": 3198,
   "password": "local-dev-only",
   "users": [
-    { "id": "00000000-0000-4000-8000-000000000001", "email": "alpha.owner@example.test", "displayName": "Alpha Owner", "preferredLocale": null },
-    { "id": "00000000-0000-4000-8000-000000000003", "email": "alpha.cashier@example.test", "displayName": "Alpha Cashier", "preferredLocale": null },
-    { "id": "00000000-0000-4000-8000-000000000004", "email": "alpha.kitchen@example.test", "displayName": "Alpha Kitchen", "preferredLocale": "ar" },
-    { "id": "00000000-0000-4000-8000-000000000099", "email": "stranger@example.test", "displayName": "Stranger", "preferredLocale": null }
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "email": "alpha.owner@example.test",
+      "displayName": "Alpha Owner",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "email": "alpha.cashier@example.test",
+      "displayName": "Alpha Cashier",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "email": "alpha.kitchen@example.test",
+      "displayName": "Alpha Kitchen",
+      "preferredLocale": "ar"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000099",
+      "email": "stranger@example.test",
+      "displayName": "Stranger",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "email": "alpha.auditor@example.test",
+      "displayName": "Alpha Auditor",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000014",
+      "email": "beta.cashier@example.test",
+      "displayName": "Beta Cashier",
+      "preferredLocale": null
+    }
   ],
   "restaurants": [
-    { "id": "10000000-0000-4000-8000-000000000001", "name": "Alpha Burgers" },
-    { "id": "10000000-0000-4000-8000-000000000002", "name": "Beta Cafe" }
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "Alpha Burgers"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "Beta Cafe"
+    }
   ],
   "branches": [
-    { "id": "20000000-0000-4000-8000-000000000001", "restaurant_id": "10000000-0000-4000-8000-000000000001", "name": "Alpha Downtown", "is_active": true },
-    { "id": "20000000-0000-4000-8000-000000000002", "restaurant_id": "10000000-0000-4000-8000-000000000001", "name": "Alpha Airport", "is_active": true },
-    { "id": "20000000-0000-4000-8000-000000000011", "restaurant_id": "10000000-0000-4000-8000-000000000002", "name": "Beta Mall", "is_active": true }
+    {
+      "id": "20000000-0000-4000-8000-000000000001",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "name": "Alpha Downtown",
+      "is_active": true,
+      "time_zone": "Asia/Amman"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000002",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "name": "Alpha Airport",
+      "is_active": true,
+      "time_zone": "Asia/Amman"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000011",
+      "restaurant_id": "10000000-0000-4000-8000-000000000002",
+      "name": "Beta Mall",
+      "is_active": true,
+      "time_zone": "Asia/Amman"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000012",
+      "restaurant_id": "10000000-0000-4000-8000-000000000002",
+      "name": "Beta Old Town",
+      "is_active": false,
+      "time_zone": "Asia/Amman"
+    }
   ],
   "memberships": [
-    { "user_id": "00000000-0000-4000-8000-000000000001", "restaurant_id": "10000000-0000-4000-8000-000000000001", "branch_id": null, "role": "owner" },
-    { "user_id": "00000000-0000-4000-8000-000000000003", "restaurant_id": "10000000-0000-4000-8000-000000000001", "branch_id": "20000000-0000-4000-8000-000000000001", "role": "cashier" },
-    { "user_id": "00000000-0000-4000-8000-000000000004", "restaurant_id": "10000000-0000-4000-8000-000000000001", "branch_id": "20000000-0000-4000-8000-000000000001", "role": "kitchen" }
+    {
+      "user_id": "00000000-0000-4000-8000-000000000001",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": null,
+      "role": "owner"
+    },
+    {
+      "user_id": "00000000-0000-4000-8000-000000000003",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": "20000000-0000-4000-8000-000000000001",
+      "role": "cashier"
+    },
+    {
+      "user_id": "00000000-0000-4000-8000-000000000004",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": "20000000-0000-4000-8000-000000000001",
+      "role": "kitchen"
+    },
+    {
+      "user_id": "00000000-0000-4000-8000-000000000005",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": null,
+      "role": "auditor"
+    },
+    {
+      "user_id": "00000000-0000-4000-8000-000000000014",
+      "restaurant_id": "10000000-0000-4000-8000-000000000002",
+      "branch_id": "20000000-0000-4000-8000-000000000012",
+      "role": "cashier"
+    }
+  ],
+  "orders": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": "20000000-0000-4000-8000-000000000001",
+      "ticket_number": "42",
+      "status": "new",
+      "version": 1,
+      "createdMinutesAgo": 5,
+      "readyMinutesAgo": null,
+      "closedMinutesAgo": null
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": "20000000-0000-4000-8000-000000000001",
+      "ticket_number": "7",
+      "status": "collected",
+      "version": 4,
+      "createdMinutesAgo": 180,
+      "readyMinutesAgo": 170,
+      "closedMinutesAgo": 160
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000003",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": "20000000-0000-4000-8000-000000000001",
+      "ticket_number": "7",
+      "status": "preparing",
+      "version": 2,
+      "createdMinutesAgo": 12,
+      "readyMinutesAgo": null,
+      "closedMinutesAgo": null
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000004",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": "20000000-0000-4000-8000-000000000001",
+      "ticket_number": "15",
+      "status": "ready",
+      "version": 3,
+      "createdMinutesAgo": 20,
+      "readyMinutesAgo": 2,
+      "closedMinutesAgo": null
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000005",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": "20000000-0000-4000-8000-000000000001",
+      "ticket_number": "16",
+      "status": "cancelled",
+      "version": 2,
+      "createdMinutesAgo": 30,
+      "readyMinutesAgo": null,
+      "closedMinutesAgo": 25
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000006",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": "20000000-0000-4000-8000-000000000002",
+      "ticket_number": "42",
+      "status": "new",
+      "version": 1,
+      "createdMinutesAgo": 4,
+      "readyMinutesAgo": null,
+      "closedMinutesAgo": null
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000011",
+      "restaurant_id": "10000000-0000-4000-8000-000000000002",
+      "branch_id": "20000000-0000-4000-8000-000000000011",
+      "ticket_number": "42",
+      "status": "new",
+      "version": 1,
+      "createdMinutesAgo": 6,
+      "readyMinutesAgo": null,
+      "closedMinutesAgo": null
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000012",
+      "restaurant_id": "10000000-0000-4000-8000-000000000002",
+      "branch_id": "20000000-0000-4000-8000-000000000012",
+      "ticket_number": "3",
+      "status": "preparing",
+      "version": 2,
+      "createdMinutesAgo": 3,
+      "readyMinutesAgo": null,
+      "closedMinutesAgo": null
+    }
   ]
 }

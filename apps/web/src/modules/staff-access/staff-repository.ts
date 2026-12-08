@@ -20,23 +20,26 @@ export class StaffRepositoryError extends Error {
   }
 }
 
-type Row = Record<string, unknown>;
+/** One PostgREST row before it is checked (shared with staff-orders-repository.ts). */
+export type Row = Record<string, unknown>;
 
 const HTTP_CLIENT_ERROR_MIN = 400;
 const HTTP_SERVER_ERROR_MIN = 500;
 
-function text(row: Row, key: string): string {
+/** A required text column, or StaffRepositoryError if the answer has another shape. */
+export function text(row: Row, key: string): string {
   const value = row[key];
   if (typeof value !== "string") throw new StaffRepositoryError(`unexpected ${key}`);
   return value;
 }
 
-function optionalText(row: Row, key: string): string | null {
+/** A nullable text column. */
+export function optionalText(row: Row, key: string): string | null {
   return row[key] === null || row[key] === undefined ? null : text(row, key);
 }
 
 /** Unwrap a PostgREST answer; only the table name and error code reach the message. */
-function rows(table: string, answer: { data: unknown; error: { code?: string } | null }): Row[] {
+export function rows(table: string, answer: { data: unknown; error: { code?: string } | null }): Row[] {
   if (answer.error) throw new StaffRepositoryError(`${table} read failed (${answer.error.code ?? "no code"})`);
   if (!Array.isArray(answer.data)) throw new StaffRepositoryError(`${table}: expected rows`);
   return answer.data as Row[];
@@ -74,10 +77,16 @@ export function createStaffRepository(client: StaffSupabaseClient): StaffAccessR
     },
 
     async listBranches(): Promise<BranchRow[]> {
-      const answer = await client.from("branches").select("id, restaurant_id, name, is_active");
+      const answer = await client.from("branches").select("id, restaurant_id, name, is_active, time_zone");
       return rows("branches", answer).map((row) => {
         if (typeof row.is_active !== "boolean") throw new StaffRepositoryError("unexpected is_active");
-        return { id: text(row, "id"), restaurantId: text(row, "restaurant_id"), name: text(row, "name"), isActive: row.is_active };
+        return {
+          id: text(row, "id"),
+          restaurantId: text(row, "restaurant_id"),
+          name: text(row, "name"),
+          isActive: row.is_active,
+          timeZone: text(row, "time_zone"),
+        };
       });
     },
   };

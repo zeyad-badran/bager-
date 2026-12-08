@@ -115,9 +115,12 @@ test.describe("FR-02 sign-in, branch picker, placeholder, sign-out", () => {
 
     await picker.getByRole("link", { name: /Alpha Airport/ }).click();
     await expect(page).toHaveURL(new RegExp(`/staff/${AIRPORT}$`));
-    await expect(page.getByTestId("branch-placeholder")).toContainText(
-      formatMessage("en", "staff.placeholder.body", { name: "Alpha Owner", branch: "Alpha Airport", restaurant: "Alpha Burgers", role: en["staff.role.owner"] }),
-    );
+    // Slice 05 replaced the placeholder with the board; its header names the branch, restaurant and role.
+    const header = page.getByTestId("board-header");
+    await expect(header.getByRole("heading", { level: 1 })).toHaveText("Alpha Airport");
+    await expect(header).toContainText("Alpha Burgers");
+    await expect(header).toContainText(formatMessage("en", "staff.board.role", { role: en["staff.role.owner"] }));
+    await expect(page.getByTestId("signed-in-as")).toContainText("Alpha Owner");
 
     const session = await page.request.get("/api/staff/session");
     expect(session.status()).toBe(200);

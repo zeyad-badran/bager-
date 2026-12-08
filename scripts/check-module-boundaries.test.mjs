@@ -189,3 +189,33 @@ describe("staff user-session client (slice 04, rule USER-CLIENT)", () => {
     assert.deepEqual(rules, ["SERVICE-KEY"]);
   });
 });
+
+describe("staff code writes no table directly (slice 05, rule STAFF-WRITE)", () => {
+  it("allows reads and the two order functions from staff code", () => {
+    const root = makeRepo({
+      [`${M}/staff-access/staff-orders-repository.ts`]:
+        HEADER + 'export const r = (c) => [c.from("orders").select("id").eq("branch_id", 1), c.rpc("transition_order", {})];\n',
+      [`${M}/staff-access/actions.ts`]: HEADER + 'export const s = (cookies) => cookies.delete("x");\n',
+    });
+    assert.deepEqual(findViolations(root), []);
+  });
+
+  it("rejects insert, update, upsert and delete on a table from staff modules, pages and routes", () => {
+    const root = makeRepo({
+      [`${M}/staff-access/a.ts`]: HEADER + 'export const a = (c) => c.from("orders").update({ status: "ready" });\n',
+      [`${M}/staff-access/b.ts`]: HEADER + "export const b = (c) => c\n  .from('orders')\n  .insert({});\n",
+      "apps/web/src/app/staff/x/page.tsx": HEADER + 'export const x = (c) => c.from("orders").upsert({});\n',
+      "apps/web/src/app/api/staff/y/route.ts": HEADER + "export const y = (c) => c.from(`outbox_events`).delete();\n",
+    });
+    const violations = findViolations(root).filter((v) => v.rule === "STAFF-WRITE");
+    assert.equal(violations.length, 4);
+  });
+
+  it("ignores a write mentioned only in a comment, and code outside staff paths", () => {
+    const root = makeRepo({
+      [`${M}/staff-access/c.ts`]: HEADER + '// never c.from("orders").update(...)\nexport const c = 1;\n',
+      [`${M}/orders/index.ts`]: HEADER + 'export const o = (c) => c.from("orders").update({});\n',
+    });
+    assert.deepEqual(findViolations(root).filter((v) => v.rule === "STAFF-WRITE"), []);
+  });
+});

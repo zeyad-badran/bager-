@@ -25,10 +25,10 @@ const RESTAURANTS = [
   { id: BETA, name: "Beta Cafe" },
 ];
 const BRANCHES = [
-  { id: DOWNTOWN, restaurantId: ALPHA, name: "Alpha Downtown", isActive: true },
-  { id: AIRPORT, restaurantId: ALPHA, name: "Alpha Airport", isActive: false },
-  { id: MALL, restaurantId: BETA, name: "Beta Mall", isActive: true },
-  { id: OLD_TOWN, restaurantId: BETA, name: "Beta Old Town", isActive: true },
+  { id: DOWNTOWN, restaurantId: ALPHA, name: "Alpha Downtown", isActive: true, timeZone: "Asia/Amman" },
+  { id: AIRPORT, restaurantId: ALPHA, name: "Alpha Airport", isActive: false, timeZone: "Asia/Amman" },
+  { id: MALL, restaurantId: BETA, name: "Beta Mall", isActive: true, timeZone: "Asia/Amman" },
+  { id: OLD_TOWN, restaurantId: BETA, name: "Beta Old Town", isActive: true, timeZone: "Asia/Amman" },
 ];
 type Grant = { restaurantId: string; branchId: string | null; role: "owner" | "manager" | "cashier" | "kitchen" | "auditor" };
 const USERS: Record<string, { id: string; name: string | null; locale: string | null; grants: Grant[] }> = {
@@ -99,7 +99,7 @@ describe("FR-02 / AT-02 / AT-11 getStaffContext: accessible branches per seeded 
   it("each branch carries its restaurant name, the person's roles there and whether it is active", async () => {
     const context = await loadStaffContext(fakeRepository("alpha.owner"));
     const airport = context?.branches.find((b) => b.id === AIRPORT);
-    assert.deepEqual(airport, { id: AIRPORT, name: "Alpha Airport", isActive: false, restaurantId: ALPHA, restaurantName: "Alpha Burgers", roles: ["owner"] });
+    assert.deepEqual(airport, { id: AIRPORT, name: "Alpha Airport", isActive: false, timeZone: "Asia/Amman", restaurantId: ALPHA, restaurantName: "Alpha Burgers", roles: ["owner"] });
   });
 
   it("ignores a branch row RLS should not have returned (defence in depth: the UI hint agrees with RLS)", async () => {
