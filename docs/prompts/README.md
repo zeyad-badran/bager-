@@ -16,7 +16,7 @@ Claude chat writes them; Claude Code implements exactly what they say.
 | 6 | [`spike-web-push.md`](spike-web-push.md) | done (PR #12 merged; phone results in the matrix, Part F; ADR-0007 accepted) | nothing external |
 | 7 | [`slice-03-customer-claim.md`](slice-03-customer-claim.md) | done (03a PR #16, 03b PR #17 merged; 03a migrations applied to staging; real-phone run by the owner 2026-12-07, see the manual test) | nothing external |
 | 8 | [`slice-04-staff-sign-in.md`](slice-04-staff-sign-in.md) | in review: delivered on `feat/slice-04-staff-sign-in` (sign-in, session, branch picker, placeholder, sign-out, local seed password) | nothing external (needs local Docker for `pnpm test:db` supabase mode) |
-| 9 | [`slice-05-staff-queue-board.md`](slice-05-staff-queue-board.md) | in progress, cut in two PRs (owner, 2026-12-08): 05a in review on `feat/slice-05-staff-queue-board` (read route, read-only board, polling); 05b next (add order, duplicate warning, actions, confirmations, conflict message) | nothing external |
+| 9 | [`slice-05-staff-queue-board.md`](slice-05-staff-queue-board.md) | in progress, cut in two PRs (owner, 2026-12-08): 05a merged (PR #20: read route, read-only board, polling); 05b in review on `feat/slice-05b-board-actions` (add order, duplicate warning, actions, confirmations, conflict message, write routes; inactive branch keeps its status buttons, owner 2026-12-09) | nothing external |
 
 Spikes produce a report in `docs/spikes/<name>.md`; Claude chat turns the report into an ADR decision.
 Planned after slice 05, not written yet: owner onboarding (sign-up, branch, staff invitations, print QR), notification
