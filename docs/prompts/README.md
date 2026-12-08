@@ -15,7 +15,7 @@ Claude chat writes them; Claude Code implements exactly what they say.
 | 5 | [`spike-anonymous-realtime.md`](spike-anonymous-realtime.md) | done (PR #14 merged; ADR-0007 accepted) | nothing external |
 | 6 | [`spike-web-push.md`](spike-web-push.md) | done (PR #12 merged; phone results in the matrix, Part F; ADR-0007 accepted) | nothing external |
 | 7 | [`slice-03-customer-claim.md`](slice-03-customer-claim.md) | done (03a PR #16, 03b PR #17 merged; 03a migrations applied to staging; real-phone run by the owner 2026-12-07, see the manual test) | nothing external |
-| 8 | [`slice-04-staff-sign-in.md`](slice-04-staff-sign-in.md) | ready | nothing external |
+| 8 | [`slice-04-staff-sign-in.md`](slice-04-staff-sign-in.md) | in review: delivered on `feat/slice-04-staff-sign-in` (sign-in, session, branch picker, placeholder, sign-out, local seed password) | nothing external (needs local Docker for `pnpm test:db` supabase mode) |
 | 9 | [`slice-05-staff-queue-board.md`](slice-05-staff-queue-board.md) | blocked-by slice 04 | nothing external |
 
 Spikes produce a report in `docs/spikes/<name>.md`; Claude chat turns the report into an ADR decision.
