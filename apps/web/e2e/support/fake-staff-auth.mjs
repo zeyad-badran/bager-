@@ -1,9 +1,11 @@
 /**
  * Fake Supabase Auth + PostgREST for the staff Playwright smoke tests: password sign-in, user lookup, refresh and
- * sign-out, and the four staff tables filtered per user the way RLS filters them. No Docker, no database.
+ * sign-out, and the staff tables (profiles, memberships, restaurants, branches, orders) filtered per user the way RLS
+ * filters them. No Docker, no database.
  *
  * Module:   e2e support (apps/web/e2e)
  * Serves:   FR-02, FR-03, AT-11, FR-18 · slice 04 Acceptance (Playwright smoke "with a small in-memory fake like slice 03b's")
+ *           · FR-11 slice 05 (board reads; POST /__test__/orders lets a test add an order and watch the board poll it in)
  * Protects: TEST ONLY, never imported by product code; the app reaches it because playwright.config.ts points
  *           NEXT_PUBLIC_SUPABASE_URL at it. The real RLS is proved by supabase/tests/fr02_staff_context_rls.sql and
  *           real Auth by the manual test; this fake models only what the pages need.
@@ -21,6 +23,18 @@ const accessTokens = new Map();
 const refreshTokens = new Map();
 
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+const MINUTE_MS = 60_000;
+const ago = (minutes) => (minutes === null ? null : new Date(Date.now() - minutes * MINUTE_MS).toISOString());
+/** Order rows with times relative to when this fake started, so "4 min", "Delayed" and "recently closed" are stable. */
+const orders = DATA.orders.map(({ createdMinutesAgo, readyMinutesAgo, closedMinutesAgo, ...row }) => ({
+  ...row,
+  source: "manual",
+  created_at: ago(createdMinutesAgo),
+  ready_at: ago(readyMinutesAgo),
+  closed_at: ago(closedMinutesAgo),
+  updated_at: ago(closedMinutesAgo ?? readyMinutesAgo ?? createdMinutesAgo),
+}));
 
 function authUser(user) {
   return {
@@ -68,17 +82,24 @@ function visibleRows(table, user) {
       return DATA.restaurants.filter((r) => own.some((m) => m.restaurant_id === r.id));
     case "branches":
       return DATA.branches.filter(canSeeBranch);
+    case "orders": // orders_member_select: staff of the order's branch
+      return orders.filter((o) => canSeeBranch({ id: o.branch_id, restaurant_id: o.restaurant_id }));
     default:
       return null;
   }
 }
 
-/** Apply PostgREST's `col=eq.value` filters, `select` and `limit` (enough for staff-repository.ts). */
+/** Apply PostgREST's `eq.`, `in.(…)` and `gte.` filters, `select` and `limit` (enough for the staff repositories). */
 function query(rowsIn, params) {
   let rows = rowsIn;
   for (const [key, value] of params) {
-    if (key === "select" || key === "limit") continue;
+    if (key === "select" || key === "limit" || key === "order") continue;
     if (value.startsWith("eq.")) rows = rows.filter((row) => String(row[key]) === value.slice(3));
+    if (value.startsWith("in.(")) {
+      const allowed = value.slice(4, -1).split(",");
+      rows = rows.filter((row) => allowed.includes(String(row[key])));
+    }
+    if (value.startsWith("gte.")) rows = rows.filter((row) => row[key] !== null && Date.parse(row[key]) >= Date.parse(value.slice(4)));
   }
   const limit = Number(params.get("limit"));
   if (limit > 0) rows = rows.slice(0, limit);
@@ -138,6 +159,17 @@ const server = createServer(async (request, response) => {
     const token = /^Bearer (.+)$/.exec(request.headers.authorization ?? "")?.[1];
     if (token) accessTokens.delete(token);
     return send(response, 204);
+  }
+
+  // TEST ONLY: add an order the way create_manual_order() would, so the board's polling can be watched picking it up.
+  if (request.method === "POST" && path === "/__test__/orders") {
+    const body = await readJson(request);
+    const branch = DATA.branches.find((b) => b.id === body.branch_id);
+    if (!branch || typeof body.ticket_number !== "string") return send(response, 400, { msg: "bad test order" });
+    const now = new Date().toISOString();
+    const row = { id: randomUUID(), restaurant_id: branch.restaurant_id, branch_id: branch.id, ticket_number: body.ticket_number, status: "new", version: 1, source: "manual", created_at: now, updated_at: now, ready_at: null, closed_at: null };
+    orders.push(row);
+    return send(response, 201, row);
   }
 
   const table = /^\/rest\/v1\/([a-z_]+)$/.exec(path)?.[1];

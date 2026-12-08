@@ -76,6 +76,19 @@ describe("FR-03 permission matrix (mirrors the RLS policies)", () => {
     assert.equal(can(auditor, "membership.read"), false);
   });
 
+  it("AT-06 orders: every role reads the board; every role except auditor creates and moves orders (owner decision 2026-11-21)", () => {
+    for (const role of ["owner", "manager", "cashier", "kitchen"] as const) {
+      for (const permission of ["order.read", "order.create", "order.transition"] as const) {
+        assert.equal(can(wide(role), permission, BRANCH_A), true, `${role} ${permission}`);
+        assert.equal(can(onlyA(role), permission, BRANCH_A), true, `${role} (branch A) ${permission}`);
+        assert.equal(can(onlyA(role), permission, BRANCH_B), false, `${role} (branch A) ${permission} on B`);
+      }
+    }
+    assert.equal(can(wide("auditor"), "order.read", BRANCH_A), true);
+    assert.equal(can(wide("auditor"), "order.create", BRANCH_A), false);
+    assert.equal(can(wide("auditor"), "order.transition", BRANCH_A), false);
+  });
+
   it("a branch-limited role works on its own branch only (FR-02)", () => {
     const cashier = onlyA("cashier");
     assert.equal(can(cashier, "branch.read", BRANCH_A), true);

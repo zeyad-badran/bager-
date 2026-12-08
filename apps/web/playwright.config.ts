@@ -4,7 +4,7 @@
  * Module:   app shell (apps/web)
  * Serves:   ADR-0001 (Playwright) · FR-18 (LTR/RTL proven in a real browser) · slice 01b items 1 and 3
  *           · slice 03 item 6 (customer pages: FR-07, FR-09, FR-12, FR-13, AT-03, AT-04, AT-08)
- *           · slice 04 Acceptance (staff sign-in: FR-02, FR-03, AT-11, FR-18)
+ *           · slice 04 Acceptance (staff sign-in: FR-02, FR-03, AT-11, FR-18) · slice 05 (queue board: FR-11, AT-06, AT-11)
  *
  * Runs against a production build (`next build` + `next start`) so the test sees what users would
  * get, not the dev server. Chromium only for now; Safari/Firefox are added when Web Push lands
