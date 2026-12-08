@@ -5,11 +5,12 @@
  * Serves:   FR-11 (live board), AT-09 (never an invented state) · ADR-0007 (polling with ETag; no Realtime)
  *           · slice 05 item 3 "Live updates"
  * Protects: the board changes only when the server answered; on errors it keeps the last real board and shows
- *           "Reconnecting…"; it stops on 401 (session ended) and 404 (board no longer available).
+ *           "Reconnecting…"; it stops on 401 (session ended) and 404 (board no longer available). refresh() asks for
+ *           the latest board right after a write (slice 05b), so a card moves only when the server has answered.
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { BoardBody } from "../board-service";
 import {
   initialBoardPollState,
@@ -49,6 +50,7 @@ export function useBoardPolling(branchId: string, initial: BoardBody, initialEta
   const [board, setBoard] = useState(initial);
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [stopped, setStopped] = useState<BoardStopReason | null>(null);
+  const dispatchRef = useRef<(event: BoardPollEvent) => void>(() => undefined);
 
   useEffect(() => {
     let isActive = true;
@@ -84,6 +86,7 @@ export function useBoardPolling(branchId: string, initial: BoardBody, initialEta
       }
     };
 
+    dispatchRef.current = dispatch;
     const onVisibility = () => dispatch({ type: "visibility", visible: document.visibilityState === "visible" });
     const onFocus = () => dispatch({ type: "focus" });
     const onOnline = () => dispatch({ type: "online" });
@@ -97,6 +100,7 @@ export function useBoardPolling(branchId: string, initial: BoardBody, initialEta
 
     return () => {
       isActive = false;
+      dispatchRef.current = () => undefined;
       clearTimer();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
@@ -105,5 +109,8 @@ export function useBoardPolling(branchId: string, initial: BoardBody, initialEta
     };
   }, [branchId, initial, initialEtag]);
 
-  return { board, isReconnecting, stopped };
+  /** Poll now (or right after the poll in flight): called after every write. */
+  const refresh = useCallback(() => dispatchRef.current({ type: "refresh" }), []);
+
+  return { board, isReconnecting, stopped, refresh };
 }

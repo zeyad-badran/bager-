@@ -3,7 +3,7 @@
  * branch-time formatting and what changed between two polls. No React, no fetch, no browser globals.
  *
  * Module:   staff-access
- * Serves:   FR-11 (staff queue board), FR-10 (columns follow the lifecycle of blueprint §5.1), FR-18 (branch time
+ * Serves:   FR-11 (staff queue board), FR-06 (duplicate open number warning), FR-10 (columns follow the lifecycle of blueprint §5.1), FR-18 (branch time
  *           zone), AT-09 (the board only ever shows what the server returned) · slice 05 item 3
  * Protects: the same normalisation for search as the customer claim (trimmed, case-insensitive, Arabic-Indic digits
  *           read as 0-9), so the number staff find is the number the customer typed.
@@ -21,7 +21,7 @@ export interface BoardOrder {
   /** Display value; repeats and is reused (blueprint §5.2). */
   readonly ticketNumber: string;
   readonly status: OrderStatus;
-  /** Sent back with every write in the next slice (AT-09). */
+  /** Sent back with every write as expectedVersion (AT-09). */
   readonly version: number;
   readonly source: string;
   /** ISO-8601 UTC. */
@@ -96,6 +96,16 @@ export function ticketSearchKey(raw: string): string {
 export function matchesTicketSearch(ticketNumber: string, query: string): boolean {
   const key = ticketSearchKey(query);
   return key === "" || ticketSearchKey(ticketNumber).includes(key);
+}
+
+/**
+ * FR-06 duplicate warning: is this number already OPEN on the board (same comparable form as the claim)? A number
+ * whose earlier order was collected or cancelled is normal reuse (blueprint §5.2). The server repeats this check
+ * (board-actions.ts) and refuses without confirmDuplicate; this copy only decides whether to warn before sending.
+ */
+export function isDuplicateOpenTicket(orders: readonly BoardOrder[], ticketNumber: string): boolean {
+  const key = ticketSearchKey(ticketNumber);
+  return key !== "" && orders.some((order) => isBoardColumn(order.status) && ticketSearchKey(order.ticketNumber) === key);
 }
 
 const FALLBACK_TIME_ZONE = "UTC";

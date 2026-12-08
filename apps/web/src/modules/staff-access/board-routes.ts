@@ -8,25 +8,15 @@
  * Protects: every answer is `Cache-Control: no-store`; failures say nothing about why (503 UNAVAILABLE), and the log
  *           line carries the error class only, never ids, tokens or order data.
  *
- * GET only in this PR. The write routes (POST orders, POST transition) and their Origin and content-type checks
- * arrive with the actions in the next PR (slice 05 cut, approved by the owner).
+ * The write routes (POST orders, POST transition) are in board-action-routes.ts.
  */
 import type { BoardService } from "./board-service";
+import { answer, logFailure } from "./staff-http";
 import { STAFF_UNAUTHORIZED_BODY } from "./staff-route-rule";
 
-const NOT_FOUND_BODY = '{"error":"NOT_FOUND"}';
-const UNAVAILABLE_BODY = '{"error":"UNAVAILABLE"}';
-const JSON_TYPE = "application/json; charset=utf-8";
-
-function answer(status: number, body: string | null, extra: Record<string, string> = {}): Response {
-  const headers = new Headers({ "cache-control": "no-store", ...extra });
-  if (body !== null) headers.set("content-type", JSON_TYPE);
-  return new Response(body, { status, headers });
-}
-
-function logFailure(route: string, error: unknown): void {
-  console.error(JSON.stringify({ event: "staff_route_failed", route, error: error instanceof Error ? error.name : "unknown" }));
-}
+/** Shared with board-action-routes.ts: one body for "not yours" and "does not exist" (AT-11). */
+export const NOT_FOUND_BODY = '{"error":"NOT_FOUND"}';
+export const UNAVAILABLE_BODY = '{"error":"UNAVAILABLE"}';
 
 export interface BoardRoutes {
   /** GET /api/staff/branches/[branchId]/orders */
