@@ -10,11 +10,12 @@
  *   1. BOUNDARY  A file may import another module only through that module's `index`
  *                (`../orders`, never `../orders/state-machine`). Product code must never
  *                import from `spikes/` (spikes are throwaway).
- *   2. HEADER    Every .ts/.tsx source file starts with a block comment that has a
- *                `Module:` line and a `Serves:` line, so any file can be traced to its
+ *   2. HEADER    Every .ts/.tsx source file (apps/*​/src and supabase/functions) starts with a block comment
+ *                that has a `Module:` line and a `Serves:` line, so any file can be traced to its
  *                requirement in one glance.
- *   3. SERVICE-KEY  Only the claims repository may import `@supabase/supabase-js` or name
- *                `SUPABASE_SERVICE_ROLE_KEY` (slice 03 item 3: one file holds the service client).
+ *   3. SERVICE-KEY  Only the claims repository, and in the Edge Functions only the dispatcher repository, may
+ *                import `@supabase/supabase-js` (also as `npm:`/`jsr:`) or name `SUPABASE_SERVICE_ROLE_KEY`
+ *                (slice 03 item 3; slice 06a item 4: one file per runtime holds the service client).
  *   4. USER-CLIENT  Only `staff-access/supabase-user-client.ts` may import `@supabase/ssr` (slice 04 item 1:
  *                one file creates the staff user-session client), and customer code (the claims module and
  *                the customer pages and routes) never imports the staff-access module.
@@ -111,15 +112,25 @@ function checkBoundaries(file, source, repoRoot, modulesRoot) {
   return violations;
 }
 
-/** The one file allowed to create the Supabase client and read the service-role key (slice 03). */
-const SERVICE_CLIENT_FILE = path.join("modules", "claims", "supabase-claims-repository.ts");
+/** The files allowed to create the Supabase client and read the service-role key (slice 03, slice 06a), from the repo root. */
+const SERVICE_CLIENT_FILES = [
+  path.join("apps", "web", "src", "modules", "claims", "supabase-claims-repository.ts"),
+  path.join("supabase", "functions", "dispatch-notifications", "supabase-repository.ts"),
+];
+const SERVICE_CLIENT_FILE = SERVICE_CLIENT_FILES.join(" or ");
 const SERVICE_CLIENT_PACKAGE = "@supabase/supabase-js";
 const SERVICE_KEY_NAME = /SUPABASE_SERVICE_ROLE_KEY/;
 
-function checkServiceKey(file, source) {
-  if (file.endsWith(path.sep + SERVICE_CLIENT_FILE)) return [];
+/** "npm:@supabase/supabase-js@2/x" and "jsr:..." name the same package as "@supabase/supabase-js/x" (Deno specifiers). */
+function packageOf(specifier) {
+  const bare = specifier.replace(/^(?:npm|jsr):/, "");
+  return bare.replace(/^(@[^/@]+\/[^/@]+)@[^/]*/, "$1");
+}
+
+function checkServiceKey(file, source, repoRoot) {
+  if (SERVICE_CLIENT_FILES.includes(path.relative(repoRoot, file))) return [];
   const violations = [];
-  const importsClient = importSpecifiers(source).some(
+  const importsClient = importSpecifiers(source).map(packageOf).some(
     (specifier) => specifier === SERVICE_CLIENT_PACKAGE || specifier.startsWith(SERVICE_CLIENT_PACKAGE + "/"),
   );
   if (importsClient) {
@@ -183,7 +194,8 @@ function checkHeader(file, source) {
 }
 
 /**
- * Check every source file under `<repoRoot>/apps/*​/src`.
+ * Check every source file under `<repoRoot>/apps/*​/src`, and the Edge Functions under `<repoRoot>/supabase/functions`
+ * (HEADER and SERVICE-KEY only: they are not part of the Next.js module graph).
  * @returns {{file: string, rule: "BOUNDARY" | "HEADER" | "SERVICE-KEY" | "USER-CLIENT" | "STAFF-WRITE", message: string}[]}
  */
 export function findViolations(repoRoot) {
@@ -196,18 +208,24 @@ export function findViolations(repoRoot) {
     /* no apps folder yet: nothing to check */
   }
 
-  return apps
+  const functionViolations = listSourceFiles(path.join(repoRoot, "supabase", "functions")).flatMap((file) => {
+    const source = readFileSync(file, "utf8");
+    return [...checkHeader(file, source), ...checkServiceKey(file, source, repoRoot)];
+  });
+
+  const appViolations = apps
     .flatMap((app) => listSourceFiles(path.join(appsDir, app, "src")))
     .flatMap((file) => {
       const source = readFileSync(file, "utf8");
       return [
         ...checkBoundaries(file, source, repoRoot, modulesRoot),
         ...checkHeader(file, source),
-        ...checkServiceKey(file, source),
+        ...checkServiceKey(file, source, repoRoot),
         ...checkUserClient(file, source, path.join(appsDir, "web", "src"), modulesRoot),
         ...checkStaffWrites(file, source, path.join(appsDir, "web", "src")),
       ];
     });
+  return [...appViolations, ...functionViolations];
 }
 
 function main() {

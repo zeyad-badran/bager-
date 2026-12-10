@@ -164,3 +164,60 @@ as $$
   select coalesce((select o.status::text || '/' || o.version || '/' || o.ended
                      from public.get_customer_order(tests.h(p_token), p_grace) o), 'none')
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Notification helpers (slice 06a). The numbers mirror supabase/functions/_shared/settings.ts:
+-- batch 20, lease 60 s, 6 attempts, push TTL 600 s, and the push-service host allowlist.
+-- ---------------------------------------------------------------------------
+
+-- The allowlist the server passes to save_push_subscription().
+create or replace function tests.push_hosts()
+returns text[]
+language sql
+immutable
+as $$ select array['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', '*.notify.windows.com'] $$;
+
+-- A well-formed (fake) browser public key: base64url of a 65-byte uncompressed point starts with 'B', 87 chars.
+-- (encode(..., 'base64') wraps lines every 76 characters; translate() drops the newline.)
+create or replace function tests.p256dh(p_seed text)
+returns text
+language sql
+immutable
+as $$ select 'B' || left(translate(encode(sha512(convert_to(p_seed, 'UTF8')), 'base64'), E'+/=\n', '-_A'), 86) $$;
+
+-- A well-formed (fake) auth secret: base64url of 16 bytes, 22 chars.
+create or replace function tests.auth_secret(p_seed text)
+returns text
+language sql
+immutable
+as $$ select left(translate(encode(sha256(convert_to(p_seed, 'UTF8')), 'base64'), '+/=', '-_A'), 22) $$;
+
+-- Subscribe the phone holding p_token, as the customer route would. Returns the function's boolean.
+create or replace function tests.subscribe(p_token text, p_endpoint text default null, p_locale text default 'en')
+returns boolean
+language sql
+as $$
+  select public.save_push_subscription(
+    tests.h(p_token),
+    coalesce(p_endpoint, 'https://fcm.googleapis.com/fcm/send/' || p_token),
+    tests.p256dh(p_token), tests.auth_secret(p_token), p_locale, tests.push_hosts())
+$$;
+
+-- The subscription row of the phone holding p_token (any state), for assertions.
+create or replace function tests.subscription_of(p_token text)
+returns public.push_subscriptions
+language sql
+as $$
+  select p.* from public.push_subscriptions p
+    join public.customer_sessions s on s.id = p.session_id
+   where s.token_hash = tests.h(p_token)
+$$;
+
+-- One worker batch with the default settings.
+create or replace function tests.claim_batch(p_limit integer default 20)
+returns table (delivery_id uuid, attempts integer, endpoint text)
+language sql
+as $$
+  select b.delivery_id, b.attempts, b.endpoint
+    from public.claim_notification_batch(p_limit, 60, 6, 600) b
+$$;

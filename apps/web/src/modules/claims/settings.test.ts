@@ -41,6 +41,17 @@ describe("slice 03 customer settings (FR-13, AT-03, AT-04)", () => {
     assert.equal(CUSTOMER_SETTINGS.notificationsEnabled, false);
   });
 
+  it("FR-12 / AT-11 slice 06: the push host allowlist names the four push services; subscribe bodies stay small", () => {
+    assert.deepEqual([...CUSTOMER_SETTINGS.pushHostAllowlist], [
+      "fcm.googleapis.com",
+      "updates.push.services.mozilla.com",
+      "web.push.apple.com",
+      "*.notify.windows.com",
+    ]);
+    assert.ok(Object.isFrozen(CUSTOMER_SETTINGS.pushHostAllowlist));
+    assert.equal(CUSTOMER_SETTINGS.pushBodyMaxBytes, 4_096);
+  });
+
   it("the ticket number limit matches the orders_ticket_number_length constraint (20)", () => {
     assert.equal(CUSTOMER_SETTINGS.ticketNumberMaxLength, 20);
   });

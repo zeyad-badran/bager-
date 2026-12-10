@@ -2,7 +2,7 @@
  * Customer settings: the ONE place where the numbers of the customer claim and status page live.
  *
  * Module:   claims
- * Serves:   FR-08, FR-09, FR-13, AT-03, AT-04, AT-08 · ADR-0006 (limits and device cap are settings,
+ * Serves:   FR-08, FR-09, FR-12, FR-13, AT-03, AT-04, AT-08, AT-11 · ADR-0006 (limits and device cap are settings,
  *           not constants), ADR-0007 §1 (poll interval is a setting the server returns) · slice 03 item 2
  * Protects: no magic numbers elsewhere (docs/code-style.md §3). The database functions receive these
  *           values as parameters, so SQL and TypeScript can never disagree.
@@ -36,8 +36,19 @@ export interface CustomerSettings {
   };
   /** Every claim answer, success or failure, takes at least this long (AT-03: timing reveals nothing). */
   readonly minClaimResponseMs: number;
-  /** Install prompt and notification wording are shown only when true. False until push exists (slice 03 item 5). */
+  /**
+   * Install prompt and notification wording are shown only when true. Stays false: from slice 06 the status page
+   * decides from the server answer `push.configured` instead (slice 06b switches the page over).
+   */
   readonly notificationsEnabled: boolean;
+  /**
+   * SECURITY (SSRF): push services a browser subscription may point at (exact host, or one label under "*.").
+   * Must equal PUSH_SETTINGS.allowedPushHosts in supabase/functions/_shared/settings.ts and the table check of
+   * migration 20261210100000 (supabase/functions/_shared/settings-sync.test.ts).
+   */
+  readonly pushHostAllowlist: readonly string[];
+  /** Largest accepted push subscribe body: an endpoint (at most 2048 characters), two keys and a locale. */
+  readonly pushBodyMaxBytes: number;
   /** Longest ticket number accepted; matches the orders_ticket_number_length check (migration 20261123100000). */
   readonly ticketNumberMaxLength: number;
   /** Lifetime of the `bager_device` rate-limit cookie: 400 days, the longest Max-Age browsers honour. */
@@ -58,6 +69,13 @@ export const CUSTOMER_SETTINGS: CustomerSettings = Object.freeze({
   }),
   minClaimResponseMs: 300,
   notificationsEnabled: false,
+  pushHostAllowlist: Object.freeze([
+    "fcm.googleapis.com",
+    "updates.push.services.mozilla.com",
+    "web.push.apple.com",
+    "*.notify.windows.com",
+  ]),
+  pushBodyMaxBytes: 4_096,
   ticketNumberMaxLength: 20,
   deviceCookieMaxAgeMs: 400 * DAY_MS,
 });

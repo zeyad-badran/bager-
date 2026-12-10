@@ -2,11 +2,11 @@
  * Supabase implementation of ClaimsRepository: the ONE place that talks to Postgres for customers.
  *
  * Module:   claims
- * Serves:   FR-07, FR-08, FR-09, FR-13, AT-03, AT-04 · ADR-0006 (customers never read tables directly)
- *           · slice 03 item 3
+ * Serves:   FR-07, FR-08, FR-09, FR-12, FR-13, AT-03, AT-04, AT-11 · ADR-0006 (customers never read tables directly)
+ *           · slice 03 item 3, slice 06a item 3 (push subscription functions)
  * Protects: SECURITY: this is the only file that creates a Supabase client and the only file that reads
  *           SUPABASE_SERVICE_ROLE_KEY (enforced by scripts/check-module-boundaries.mjs, rule SERVICE-KEY).
- *           It calls only the six customer functions through `rpc`, never `.from(...)`; the service role
+ *           It calls only the customer functions (six claim, three push) through `rpc`, never `.from(...)`; the service role
  *           has no table privilege on customer_sessions or claim_attempts anyway (migration 20261206100000/100).
  *
  * Env (server-only, never NEXT_PUBLIC_): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. Locally these are the
@@ -22,6 +22,7 @@ import type {
   CustomerDeviceRecord,
   CustomerOrderRecord,
 } from "./claim-service";
+import type { PushRepository } from "./push-service";
 
 /** A database answer that does not have the shape the migration defines (a bug or a schema drift). */
 export class ClaimsRepositoryError extends Error {
@@ -74,7 +75,7 @@ function toOrder(row: Row): CustomerOrderRecord {
 }
 
 /** Build the repository around a client (tests or other wiring can pass their own). */
-export function createClaimsRepository(client: SupabaseClient): ClaimsRepository {
+export function createClaimsRepository(client: SupabaseClient): ClaimsRepository & PushRepository {
   /** Call one customer function; any database or transport error is thrown, never turned into "not found". */
   async function call(fn: string, args: Record<string, unknown>): Promise<unknown> {
     const { data, error } = await client.rpc(fn, args);
@@ -150,6 +151,27 @@ export function createClaimsRepository(client: SupabaseClient): ClaimsRepository
     async endCustomerSession(tokenHash): Promise<boolean> {
       return (await call("end_customer_session", { p_token_hash: toBytea(tokenHash) })) === true;
     },
+
+    // ---- Push (slice 06a, migration 20261210100400). The endpoint and keys go only to the database. ----
+    async savePushSubscription(tokenHash, input, allowedHosts): Promise<boolean> {
+      const data = await call("save_push_subscription", {
+        p_token_hash: toBytea(tokenHash),
+        p_endpoint: input.endpoint,
+        p_p256dh: input.p256dh,
+        p_auth: input.auth,
+        p_locale: input.locale,
+        p_allowed_hosts: [...allowedHosts],
+      });
+      return data === true;
+    },
+
+    async removePushSubscription(tokenHash): Promise<boolean> {
+      return (await call("remove_push_subscription", { p_token_hash: toBytea(tokenHash) })) === true;
+    },
+
+    async hasPushSubscription(tokenHash): Promise<boolean> {
+      return (await call("has_push_subscription", { p_token_hash: toBytea(tokenHash) })) === true;
+    },
   };
 }
 
@@ -157,7 +179,9 @@ export function createClaimsRepository(client: SupabaseClient): ClaimsRepository
  * Build the repository from server-only environment variables.
  * @throws ClaimsRepositoryError when SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing (fail closed).
  */
-export function createSupabaseClaimsRepository(env: Readonly<Record<string, string | undefined>>): ClaimsRepository {
+export function createSupabaseClaimsRepository(
+  env: Readonly<Record<string, string | undefined>>,
+): ClaimsRepository & PushRepository {
   const url = env.SUPABASE_URL;
   const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceRoleKey) throw new ClaimsRepositoryError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set");

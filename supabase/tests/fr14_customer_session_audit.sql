@@ -26,8 +26,11 @@ select tests.logout();
 create temporary table sessions_by_token on commit drop as
   select token_hash, id from public.customer_sessions;
 
+-- Counted for THIS test's sessions only: audit_logs is append-only, so committed fixtures of other tests
+-- (the slice 06 concurrency test claims and subscribes real sessions) leave INSERT rows behind.
 select tests.assert_equals('FR-14 each claim wrote one INSERT audit row for its session (4 claims)',
-  tests.count_rows($$ select 1 from public.audit_logs where entity_table = 'customer_sessions' and action = 'INSERT' $$)::text,
+  tests.count_rows($$ select 1 from public.audit_logs where entity_table = 'customer_sessions' and action = 'INSERT'
+                        and entity_id in (select id from sessions_by_token) $$)::text,
   '4');
 select tests.assert_equals('FR-14 the claim rows carry the tenant, branch and session id, and no actor',
   (select count(*)::text from public.audit_logs l

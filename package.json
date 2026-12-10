@@ -12,7 +12,7 @@
     "build": "pnpm --filter web build",
     "lint": "pnpm --filter web lint",
     "e2e": "pnpm --filter web e2e",
-    "typecheck": "tsc -p apps/web --noEmit",
+    "typecheck": "tsc -p apps/web --noEmit && tsc -p supabase/functions --noEmit",
     "test:unit": "vitest run",
     "check:boundaries": "node scripts/check-module-boundaries.mjs",
     "check:secrets": "bash scripts/scan-secrets.sh",
