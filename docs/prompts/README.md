@@ -17,10 +17,11 @@ Claude chat writes them; Claude Code implements exactly what they say.
 | 7 | [`slice-03-customer-claim.md`](slice-03-customer-claim.md) | done (03a PR #16, 03b PR #17 merged; 03a migrations applied to staging; real-phone run by the owner 2026-12-07, see the manual test) | nothing external |
 | 8 | [`slice-04-staff-sign-in.md`](slice-04-staff-sign-in.md) | in review: delivered on `feat/slice-04-staff-sign-in` (sign-in, session, branch picker, placeholder, sign-out, local seed password) | nothing external (needs local Docker for `pnpm test:db` supabase mode) |
 | 9 | [`slice-05-staff-queue-board.md`](slice-05-staff-queue-board.md) | in progress, cut in two PRs (owner, 2026-12-08): 05a merged (PR #20: read route, read-only board, polling); 05b in review on `feat/slice-05b-board-actions` (add order, duplicate warning, actions, confirmations, conflict message, write routes; inactive branch keeps its status buttons, owner 2026-12-09) | nothing external |
+| 10 | [`slice-06-notification-worker.md`](slice-06-notification-worker.md) | ready, cut in two PRs: 06a database, dispatcher and subscribe routes (starts with the Edge Function proof); 06b customer page, service worker, real-phone test | 06a needs the database step (Antigravity) and the owner's secrets before 06b's phone test |
 
 Spikes produce a report in `docs/spikes/<name>.md`; Claude chat turns the report into an ADR decision.
-Planned after slice 05, not written yet: owner onboarding (sign-up, branch, staff invitations, print QR), notification
-worker (needs ADR-0003 and ADR-0004 first), then hardening.
+Planned after slice 06, not written yet: owner onboarding (sign-up, branch, staff invitations, print QR), then hardening, then the
+UI/UX redesign (owner decision, 2026-12-10: last, see `docs/future-plan.md` §6).
 
 ## Roadmap change, 2026-11-24 (decided by the product owner)
 
