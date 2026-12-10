@@ -233,18 +233,18 @@ describe("FR-13 GET /api/customer/order", () => {
     const { routes } = fakeService();
     const response = await routes.order(get("/api/customer/order", withCookies({ [SESSION_COOKIE]: TOKEN })));
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get("etag"), '"2-preparing-0"');
-    assert.deepEqual(await response.json(), ORDER_BODY);
+    assert.equal(response.headers.get("etag"), '"2-preparing-0-p00"');
+    assert.deepEqual(await response.json(), { ...ORDER_BODY, push: { configured: false, subscribed: false } });
   });
 
   it("answers 304 with no body when If-None-Match matches", async () => {
     const { routes } = fakeService();
     const response = await routes.order(
-      get("/api/customer/order", { ...withCookies({ [SESSION_COOKIE]: TOKEN }), "if-none-match": '"2-preparing-0"' }),
+      get("/api/customer/order", { ...withCookies({ [SESSION_COOKIE]: TOKEN }), "if-none-match": '"2-preparing-0-p00"' }),
     );
     assert.equal(response.status, 304);
     assert.equal(await response.text(), "");
-    assert.equal(response.headers.get("etag"), '"2-preparing-0"');
+    assert.equal(response.headers.get("etag"), '"2-preparing-0-p00"');
   });
 
   it("refusals are byte-identical: no cookie, malformed cookie, revoked or expired session", async () => {
@@ -300,7 +300,7 @@ describe("every answer is Cache-Control: no-store", () => {
       await fakeService().routes.claim(post("/c", { body: claimBody })),
       await fakeService({ claim: { kind: "rate_limited", retryAfterSeconds: 1 } }).routes.claim(post("/c", { body: claimBody })),
       await fakeService().routes.order(get("/o")),
-      await fakeService().routes.order(get("/o", { ...withCookies({ [SESSION_COOKIE]: TOKEN }), "if-none-match": '"2-preparing-0"' })),
+      await fakeService().routes.order(get("/o", { ...withCookies({ [SESSION_COOKIE]: TOKEN }), "if-none-match": '"2-preparing-0-p00"' })),
       await fakeService().routes.leave(post("/l", { headers: { origin: "https://evil.example" } })),
       await fakeService().routes.leave(post("/l", { headers: { "content-type": "text/plain" } })),
       await fakeService({ throws: true }).routes.devices(get("/d", withCookies({ [SESSION_COOKIE]: TOKEN }))),
@@ -326,13 +326,16 @@ describe("ADR-0006 no endpoint lists, searches or counts orders", () => {
     });
   }
 
-  it("the customer API has exactly the five routes of the spec", () => {
+  // Slice 06a adds the two push routes. Neither lists, searches or counts orders: both act on the caller's own session only.
+  it("the customer API has exactly the routes of the specs (five from slice 03, two push routes from slice 06a)", () => {
     assert.deepEqual(routeFiles(customerApi).sort(), [
       "claim/route.ts",
       "devices/[sessionId]/revoke/route.ts",
       "devices/route.ts",
       "leave/route.ts",
       "order/route.ts",
+      "push/subscribe/route.ts",
+      "push/unsubscribe/route.ts",
     ]);
   });
 });
