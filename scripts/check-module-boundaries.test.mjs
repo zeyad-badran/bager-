@@ -146,6 +146,45 @@ describe("service client and service-role key (slice 03, rule SERVICE-KEY)", () 
   });
 });
 
+describe("Edge Functions (slice 06a item 4: HEADER and SERVICE-KEY cover supabase/functions)", () => {
+  const F = "supabase/functions";
+  const DENO_KEY_READ = 'export const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");\n';
+  const NPM_CLIENT = 'import { createClient } from "npm:@supabase/supabase-js@2.45.0";\nexport const c = createClient;\n';
+
+  it("allows exactly the dispatcher repository to read the key and create a client", () => {
+    const root = makeRepo({ [`${F}/dispatch-notifications/supabase-repository.ts`]: HEADER + DENO_KEY_READ + NPM_CLIENT });
+    assert.deepEqual(findViolations(root), []);
+  });
+
+  it("rejects the key or the client (npm:, jsr: or bare) in any other function file", () => {
+    const root = makeRepo({
+      [`${F}/dispatch-notifications/index.ts`]: HEADER + DENO_KEY_READ,
+      [`${F}/_shared/db.ts`]: HEADER + NPM_CLIENT,
+      [`${F}/other/index.ts`]: HEADER + 'export const m = import("jsr:@supabase/supabase-js@2");\n',
+      [`${F}/other/repository.ts`]: HEADER + 'import "@supabase/supabase-js";\n',
+    });
+    const violations = findViolations(root);
+    assert.equal(violations.length, 4);
+    assert.ok(violations.every((v) => v.rule === "SERVICE-KEY"));
+  });
+
+  it("a same-named file elsewhere is not the allowed one", () => {
+    const root = makeRepo({ [`${F}/other/supabase-repository.ts`]: HEADER + DENO_KEY_READ });
+    assert.equal(findViolations(root).filter((v) => v.rule === "SERVICE-KEY").length, 1);
+  });
+
+  it("rejects a function file (tests and type shims included) without a header", () => {
+    const root = makeRepo({
+      [`${F}/_shared/classify.ts`]: "export const x = 1;\n",
+      [`${F}/_shared/classify.test.ts`]: "/** no labels */\nexport {};\n",
+      [`${F}/_shared/ok.ts`]: HEADER + "export {};\n",
+    });
+    const violations = findViolations(root);
+    assert.equal(violations.filter((v) => v.rule === "HEADER").length, 3); // missing; lacks Module; lacks Serves
+    assert.ok(violations.every((v) => !v.file.endsWith("ok.ts")));
+  });
+});
+
 describe("staff user-session client (slice 04, rule USER-CLIENT)", () => {
   const USER_CLIENT = `${M}/staff-access/supabase-user-client.ts`;
   const SSR_IMPORT = 'import { createServerClient } from "@supabase/ssr";\nexport const c = createServerClient;\n';
