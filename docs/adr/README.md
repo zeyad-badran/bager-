@@ -16,7 +16,7 @@ Copy `0000-template.md` for new ones.
 | [0001](0001-modular-monolith-nextjs-supabase.md) | Modular monolith on Next.js + TypeScript + Supabase | **Accepted** |
 | [0002](0002-pos-adapters-canonical-order.md) | Independent POS adapter per provider, canonical order model | Proposed |
 | [0003](0003-hosting-vercel-supabase.md) | Hosting: Vercel + Supabase as starting candidate | Proposed |
-| [0004](0004-background-processing.md) | Background processing and outbox worker | Open |
+| [0004](0004-background-processing.md) | Background processing: Supabase-native dispatcher (trigger, pg_net, Edge Function, pg_cron sweep) | **Accepted** |
 | [0005](0005-database-change-workflow.md) | Database changes: migrations in Git, local → staging → prod | **Accepted** |
 | [0006](0006-customer-order-claim-model.md) | Customer order claim and multi-device model | **Accepted** (owner-accepted risk) |
 | [0007](0007-customer-live-updates-and-notification-wording.md) | Customer live updates (polling), Web Push compatibility, notification wording | **Accepted** |

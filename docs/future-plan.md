@@ -49,3 +49,17 @@ sandbox, webhooks, stable ids).
 - **Staff board by Realtime** instead of polling, once measured (ADR-0007 §3).
 - **Audit of staff sign-ins** and an inactive-session timeout. Trigger: the Phase 8 security review.
 
+## 6. UI/UX redesign (owner decision, 2026-12-10: last)
+- The current customer, staff and sign-in screens are **test screens**: they work and are accessible, but nobody has designed them.
+  The owner wants a full redesign **at the end**, after the notification worker and owner onboarding, so it covers every screen once.
+- Scope when it starts: brand colours and type, the customer status page first, then the staff board, sign-in, onboarding and QR print;
+  Arabic and right-to-left from the start; every state (empty, loading, error, delayed, READY, notification permission, iPhone install card).
+- Open choices for then: code-first with the `frontend-design` plugin, or Figma first. Not decided.
+
+## 7. Notifications and hosting (from ADR-0004, 2026-12-10)
+- **Before any pilot:** the owner approves a Supabase Pro project (about $25 a month; Free projects pause after a week of low activity and
+  have no backups) and the web host (ADR-0003; Vercel Hobby is non-commercial only). Both are paid and need explicit approval.
+- Delivery or "seen" tracking: not observable through Web Push, never claimed. Revisit only if a channel with receipts is added (SMS, WhatsApp).
+- Staff visibility of notification health per branch (FR-17), and an alert when deliveries to one provider keep failing. Trigger: Phase 8 or the pilot.
+- Cost at volume and Edge Function limits (500,000 invocations a month on Free). Trigger: pilot data.
+

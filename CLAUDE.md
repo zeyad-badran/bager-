@@ -9,9 +9,9 @@ securely claims their order, and gets a READY notification when staff update it.
 its POS; we add the order-status and notification layer. Multi-tenant (restaurant → branches),
 POS-agnostic, manual order entry always available, multiple customer devices per order.
 
-**Current stage: Phase 2 spikes and Phase 3 foundation.** ADR-0001 (stack) and ADR-0005 (database
-workflow) are **Accepted**. Other ADRs marked Proposed/Open are not approved: do not build irreversible
-things on them (hosting, background worker).
+**Current stage: customer and staff flows done; notification worker (slice 06) next.** ADR-0001 (stack), ADR-0004
+(background worker: Supabase-native dispatcher), ADR-0005 (database workflow), ADR-0006 and ADR-0007 are **Accepted**. Other ADRs marked Proposed/Open are not approved: do not build irreversible
+things on them (hosting, ADR-0003).
 
 **Roadmap change (2026-11-24):** the POS connector (Phase 4) is deferred until the first client exists. Do not write any
 POS adapter or provider code. Build the customer and staff flows with manual orders first (see `docs/prompts/README.md`).
@@ -72,8 +72,8 @@ If code and docs disagree, stop and ask. Do not silently change a decision.
 ## Stack (ADR-0001, Accepted)
 
 Next.js + TypeScript (strict) · Supabase (Postgres, Auth, RLS, Realtime) · Tailwind + shadcn/ui ·
-Vitest + Playwright · GitHub Actions · Vercel (candidate, ADR-0003 still Proposed) · background-job
-approach decided by a spike (ADR-0004, Open). Modular monolith; each module under
+Vitest + Playwright · GitHub Actions · Vercel (candidate, ADR-0003 still Proposed) · background worker:
+Supabase-native dispatcher: trigger + pg_net + Edge Function + pg_cron sweep (ADR-0004, Accepted). Modular monolith; each module under
 `apps/web/src/modules/<name>` exposes a public `index.ts` and other modules import only through it.
 
 ## Code style and traceability
