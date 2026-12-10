@@ -420,6 +420,12 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# Slice 06a (owner-approved deployment config, PR #23): the database calls this function through the gateway with
+# the x-dispatch-secret header, not a user JWT, so the gateway's JWT check is off; the function checks the shared
+# secret itself (constant-time) and answers one 401 to anything else.
+[functions.dispatch-notifications]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

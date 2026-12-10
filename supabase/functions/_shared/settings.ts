@@ -5,8 +5,9 @@
  * Serves:   FR-12, AT-05, AT-07 · ADR-0004 (Accepted) · slice 06a item 2 (settings)
  * Protects: no magic numbers elsewhere (docs/code-style.md §3). The SQL worker functions receive these values
  *           as parameters, so SQL and TypeScript never disagree. Two values also exist in SQL because SQL needs
- *           them as constants: the host allowlist (table check, migration 20261210100000) and the sweep interval
- *           (pg_cron job, migration 20261210100600); settings-sync.test.ts fails if they drift apart.
+ *           them as constants: the host allowlist (table check, migration 20261210100000), the sweep interval
+ *           (pg_cron job, migrations 20261210100600 and 20261210100700) and the idle sweep interval (default of
+ *           private.notification_sweep_state, migration 20261210100700); settings-sync.test.ts fails if they drift.
  *
  * The values are the slice 06 proposals, NOT owner-approved product decisions; tune them with pilot data.
  */
@@ -37,8 +38,14 @@ export interface PushSettings {
   readonly timeBudgetMs: number;
   /** Timeout of one HTTP request to a push service. */
   readonly sendTimeoutMs: number;
-  /** pg_cron sweep interval. Must equal the schedule in migration 20261210100600. */
+  /** pg_cron sweep interval. Must equal the schedule in migrations 20261210100600 and 20261210100700. */
   readonly sweepIntervalSeconds: number;
+  /**
+   * With no work due, the sweep still calls the dispatcher after this long since its last call, so the purge runs
+   * on a quiet system. Must equal the default idle_call_interval in migration 20261210100700 (the owner can tune
+   * the live value in that table without a migration).
+   */
+  readonly idleSweepIntervalSeconds: number;
   /** Push data of orders closed longer ago than this is deleted (blueprint §14.2). */
   readonly purgeAfterMs: number;
   /**
@@ -61,6 +68,7 @@ export const PUSH_SETTINGS: PushSettings = Object.freeze({
   timeBudgetMs: 20 * SECOND_MS,
   sendTimeoutMs: 10 * SECOND_MS,
   sweepIntervalSeconds: 10,
+  idleSweepIntervalSeconds: 60 * 60,
   purgeAfterMs: 24 * HOUR_MS,
   allowedPushHosts: Object.freeze([
     "fcm.googleapis.com",
