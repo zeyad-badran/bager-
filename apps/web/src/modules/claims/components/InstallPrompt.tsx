@@ -1,13 +1,12 @@
 /**
  * iPhone install prompt: after a successful claim, shows the three Home Screen steps on an iPhone/iPad
- * Safari tab, so a later slice can send a notification there. Dismissible; the dismissal is remembered.
+ * Safari tab, because a notification can reach an iPhone only through the Home Screen app. Dismissible; the dismissal is remembered.
  *
  * Module:   claims
  * Serves:   FR-12 (notification readiness), AT-08 · ADR-0007 §4, §5 ("notification" wording), §6 (rules)
- *           · slice 03 item 5
- * Protects: renders NOTHING while CUSTOMER_SETTINGS.notificationsEnabled is false (the slice 03 default:
- *           nothing sends a notification yet). It never asks for permission and adds no button that does
- *           nothing: the permission button arrives with the notification slice.
+ *           · slice 03 item 5, slice 06b item 6
+ * Protects: renders NOTHING unless `enabled`: the status page enables it only while the server can send notifications
+ *           (`push.configured`). It never asks for permission: inside the Home Screen app, NotificationArea does.
  */
 "use client";
 
@@ -15,7 +14,6 @@ import { Share, SquarePlus, Smartphone } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { translate, type Locale } from "../../shared";
 import { decideInstallPrompt, readInstallFacts } from "../install-prompt";
-import { CUSTOMER_SETTINGS } from "../settings";
 
 /** localStorage key for "Not now" on this phone (ADR-0007 §6: a dismissal is remembered). */
 const DISMISSED_STORAGE_KEY = "bager.installPrompt.dismissed";
@@ -76,10 +74,10 @@ export function InstallSteps({ locale, onDismiss }: { locale: Locale; onDismiss:
 }
 
 /**
- * Shows InstallSteps only when notifications are enabled, the browser is an iPhone/iPad Safari tab
+ * Shows InstallSteps only when the page enables it, the browser is an iPhone/iPad Safari tab
  * (decided by feature in install-prompt.ts) and the customer has not dismissed it on this phone.
  */
-export function InstallPrompt({ locale, enabled = CUSTOMER_SETTINGS.notificationsEnabled }: { locale: Locale; enabled?: boolean }) {
+export function InstallPrompt({ locale, enabled }: { locale: Locale; enabled: boolean }) {
   // Browser facts exist only in the browser: the server snapshot is always "hidden", so the server renders nothing.
   const wantsSteps = useSyncExternalStore(subscribeNever, shouldShowInBrowser, hiddenOnServer);
   const [isDismissed, setIsDismissed] = useState(false);

@@ -37,10 +37,6 @@ describe("slice 03 customer settings (FR-13, AT-03, AT-04)", () => {
     assert.equal(CUSTOMER_SETTINGS.minClaimResponseMs, 300);
   });
 
-  it("ADR-0007 notifications stay off in slice 03 (nothing sends one yet)", () => {
-    assert.equal(CUSTOMER_SETTINGS.notificationsEnabled, false);
-  });
-
   it("FR-12 / AT-11 slice 06: the push host allowlist names the four push services; subscribe bodies stay small", () => {
     assert.deepEqual([...CUSTOMER_SETTINGS.pushHostAllowlist], [
       "fcm.googleapis.com",

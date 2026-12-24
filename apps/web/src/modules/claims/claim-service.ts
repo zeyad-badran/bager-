@@ -141,7 +141,8 @@ const ARABIC_ZERO = 0x0660;
 const EASTERN_ARABIC_ZERO = 0x06f0;
 const DIGITS_IN_A_BLOCK = 10;
 
-function isUuid(value: unknown): value is string {
+/** True for a canonical UUID text. Branch and session ids from URLs and cookies are checked with it. */
+export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_PATTERN.test(value);
 }
 

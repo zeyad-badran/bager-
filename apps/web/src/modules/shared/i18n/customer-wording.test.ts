@@ -1,10 +1,12 @@
 /**
  * Customer wording rules: every customer string exists in English and Arabic with the same placeholders,
- * and no string promises that the phone will ring, buzz or vibrate.
+ * no string promises that the phone will ring, buzz or vibrate, and no customer string claims that a notification was
+ * delivered or seen.
  *
  * Module:   shared (i18n)
  * Serves:   FR-18 (localization), FR-12 / FR-13 (customer text) · ADR-0007 §5 ("notification", never "ring";
  *           a unit test fails on ring, buzz or vibrate promises) · slice 03 items 5 and 6
+ *           · slice 06b item 7 (alarm, delivered, seen; the notification area's texts)
  */
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
@@ -15,9 +17,12 @@ const keys = Object.keys(MESSAGES.en) as MessageKey[];
 
 describe("ADR-0007 §5 forbidden wording", () => {
   /** English forms of the promises the product must never make. */
-  const FORBIDDEN_EN = /\b(ring|rings|ringing|rang|ringtone|buzz|buzzes|buzzing|buzzer|vibrat\w*)\b/i;
-  /** The same promises in Arabic: "يرن/رنين" (ring), "يهتز/اهتزاز" (vibrate), "طنين" (buzz). */
-  const FORBIDDEN_AR = /(يرن|رنين|ترن|يهتز|اهتزاز|تهتز|طنين)/;
+  const FORBIDDEN_EN = /\b(ring|rings|ringing|rang|ringtone|buzz|buzzes|buzzing|buzzer|vibrat\w*|alarms?)\b/i;
+  /** The same promises in Arabic: "يرن/رنين" (ring), "يهتز/اهتزاز" (vibrate), "طنين" (buzz), "منبّه" (alarm). */
+  const FORBIDDEN_AR = /(يرن|رنين|ترن|يهتز|اهتزاز|تهتز|طنين|منب[هّ])/;
+  /** Web Push proves neither (CLAUDE.md, ADR-0007 §5): customer text never says a notification was delivered or seen. */
+  const FORBIDDEN_CLAIM_EN = /\b(delivered|delivery|seen)\b/i;
+  const FORBIDDEN_CLAIM_AR = /(تم التسليم|تم التوصيل|تم الإيصال|شوهد|تمت المشاهدة|تمت مشاهدة)/;
 
   it("no English message says ring, buzz or vibrate", () => {
     const offenders = keys.filter((key) => FORBIDDEN_EN.test(MESSAGES.en[key]));
@@ -29,8 +34,22 @@ describe("ADR-0007 §5 forbidden wording", () => {
     assert.deepEqual(offenders, []);
   });
 
+  it("no customer message claims a notification was delivered or seen", () => {
+    const customerKeys = keys.filter((key) => key.startsWith("customer."));
+    assert.deepEqual(customerKeys.filter((key) => FORBIDDEN_CLAIM_EN.test(MESSAGES.en[key]) || FORBIDDEN_CLAIM_AR.test(MESSAGES.ar[key])), []);
+    assert.ok(FORBIDDEN_CLAIM_EN.test("Notification delivered") && FORBIDDEN_CLAIM_EN.test("Seen at 14:02"));
+  });
+
+  it("AT-08 every state of the notification area has its text, and blocking keeps the page useful", () => {
+    const states = keys.filter((key) => key.startsWith("customer.notify."));
+    for (const state of ["canAsk", "asking", "subscribed", "denied", "error", "unsupported"]) {
+      assert.ok(states.includes(`customer.notify.${state}` as MessageKey), state);
+    }
+    assert.equal(MESSAGES.en["customer.notify.denied" as MessageKey], "You blocked notifications. Keep this page open and you will still see your order here.");
+  });
+
   it("the scanner itself catches the words it must catch", () => {
-    for (const bad of ["Your phone will ring", "We buzz you", "It vibrates when ready", "Vibration on"]) assert.ok(FORBIDDEN_EN.test(bad), bad);
+    for (const bad of ["Your phone will ring", "We buzz you", "It vibrates when ready", "Vibration on", "Set an alarm"]) assert.ok(FORBIDDEN_EN.test(bad), bad);
     for (const fine of ["Get a notification", "Bring your receipt", "during the evening"]) assert.equal(FORBIDDEN_EN.test(fine), false, fine);
   });
 

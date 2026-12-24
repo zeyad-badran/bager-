@@ -2,7 +2,7 @@
  * Wiring: builds the claim service and the customer route handlers from server-only env vars, lazily.
  *
  * Module:   claims
- * Serves:   FR-07, FR-08, FR-09, FR-12, FR-13 · slice 03 items 2-4, slice 06a item 3
+ * Serves:   FR-07, FR-08, FR-09, FR-12, FR-13 · slice 03 items 2-4, slice 06a item 3, slice 06b item 6
  * Protects: fails closed. Without a strong CLAIM_SERVER_KEY or the database settings no claim is served:
  *           each customer request answers 503 and nothing is hashed with a weak key. The check runs on the
  *           first request rather than at process start, because `next build` and the database-free
@@ -10,6 +10,7 @@
  */
 import { SYSTEM_CLOCK, createClaimService, type ClaimService } from "./claim-service";
 import { createCustomerRoutes, type CustomerRoutes } from "./customer-routes";
+import { readOrderWithPush } from "./order-with-push";
 import { createPushRoutes, type PushRoutes } from "./push-routes";
 import { createPushService, readVapidPublicKey, type PushService } from "./push-service";
 import { CUSTOMER_SETTINGS } from "./settings";
@@ -44,6 +45,16 @@ export function getClaimService(): ClaimService {
 export function getPushService(): PushService {
   pushService ??= createPushService({ ...getWiring(), settings: CUSTOMER_SETTINGS, vapidPublicKey: readVapidPublicKey(process.env) });
   return pushService;
+}
+
+/** Whether this server can send notifications. Needs no database settings, so pages may ask before anything else. */
+export function isPushConfigured(): boolean {
+  return readVapidPublicKey(process.env) !== null;
+}
+
+/** The order and push state behind a session token, for the first paint of /order (same answer as the status route). */
+export function readCustomerOrder(token: string | null) {
+  return readOrderWithPush(getClaimService(), getPushService(), token);
 }
 
 /** The customer route handlers used by the files under app/api/customer. */

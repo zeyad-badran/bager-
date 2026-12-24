@@ -2,10 +2,11 @@
 
 Serves: FR-12, FR-14, AT-05, AT-07, AT-08, AT-11 · ADR-0004 (Supabase-native dispatcher) · slice 06 Acceptance.
 
-Slice 06 ships as two PRs: **06a** (this part) the database, the dispatcher Edge Function and the subscribe routes,
-tested locally against a **fake push service**; **06b** the service worker, the customer page and the real-phone run
-(section 4, still to write with the owner's observations).
-Everything here is local and synthetic. Do not use a hosted project, a real push subscription or any real key.
+Slice 06 ships as two PRs: **06a** (sections 1 to 3) the database, the dispatcher Edge Function and the subscribe routes,
+tested locally against a **fake push service**; **06b** (section 4) the service worker, the customer page and the
+real-phone run, whose tables the owner fills in.
+Orders and keys are local and synthetic. Do not use a hosted project or any real key. Only section 4 uses real phones, and
+so real push subscriptions, stored in the local database only.
 
 ## 1. What runs where
 
@@ -146,6 +147,140 @@ endpoint appeared in none of the function, gateway, serve or database logs (chec
 
 ## 4. Real phones (slice 06b)
 
-To be written in 06b with the owner's observations (Android Chrome, iPhone Home Screen app, denied permission, two
-phones, provider down, device removed, Arabic). Real phones need HTTPS for the customer page (a free `cloudflared`
-quick tunnel, as in the spike guide) and real push-service hosts, so steps 1 to 3 of section 3 are not used there.
+For the product owner, on real phones, with the local stack on the laptop. About 45 minutes for all seven scenarios.
+Everything is free and needs no account. **Write only what you saw yourself**; leave a cell empty if you did not test it.
+The tables below are empty on purpose: nobody has run this section yet.
+
+Phones allow notifications only on a secure (`https://`) page, so the customer page goes through a free Cloudflare
+"quick tunnel". The push itself goes to the real Google and Apple push services. No fake push service is used: skip section 3.
+
+### 4.1 Start (laptop)
+
+1. **Tunnel program**, once: `winget install --id Cloudflare.cloudflared`, then open a new terminal and check
+   `cloudflared --version`. Do not sign up or log in anywhere.
+2. **Stack and test keys**: section 2, steps 1 and 2.
+3. **`apps/web/.env.local`** must hold the local values from `pnpm exec supabase status` (never hosted ones):
+   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CLAIM_SERVER_KEY` (random, at least 32 bytes),
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `VAPID_PUBLIC_KEY`, which step 2 wrote.
+4. **Terminal 1, the function**: section 2, step 3 (`functions serve`). Leave it running.
+5. **The database secrets**: section 2, step 4. Repeat this after every `supabase db reset`, which clears them.
+6. **Terminal 2, the app**:
+   ```sh
+   pnpm build
+   pnpm --filter web exec next start --port 3000
+   ```
+7. **Terminal 3, the tunnel**:
+   ```sh
+   cloudflared tunnel --url http://127.0.0.1:3000
+   ```
+   It prints a link like `https://some-random-words.trycloudflare.com`. The customer page is that link followed by
+   `/b/20000000-0000-4000-8000-000000000001`. Send it to the phones.
+8. **Staff board** on the laptop: `http://localhost:3000/staff`, sign in as `alpha.cashier@example.test`, password
+   `local-dev-only`. Add orders and mark them there.
+
+Good to know:
+- **The link changes every time** the tunnel starts. On the iPhone, delete the old icon and add it again.
+- While the tunnel runs, anyone with the link can open the local app, including the staff sign-in page, whose test password
+  is in this repo. It holds only synthetic data. Stop the tunnel when you finish.
+- Use a **new order number** for each scenario. After about 10 claims in 10 minutes a phone is asked to wait: that is the
+  claim limit working.
+- Before you start, turn off Silent mode, Focus and Do Not Disturb on the phones, and write down what they were.
+- To stop: Ctrl+C in each terminal, the tunnel first. Then `pnpm exec supabase stop`.
+
+If a notification does not arrive, this shows what happened to the last ones (no address or key is printed):
+```sh
+docker exec supabase_db_bager psql -U postgres -c "select o.ticket_number, d.status, d.attempts, d.last_http_status, d.last_error_code, round(extract(epoch from d.accepted_at - e.created_at)::numeric, 1) as seconds_to_accepted from public.notification_deliveries d join public.orders o on o.id = d.order_id join public.outbox_events e on e.id = d.outbox_event_id order by d.created_at desc limit 10"
+```
+`accepted` means that the push service took the message. It does not prove that the phone showed it: only your eyes do.
+No row at all means that the phone was not subscribed, or that the function or the database secrets are missing.
+If only Apple refuses (`last_http_status` 403), change `VAPID_SUBJECT` in `supabase/functions/.env` to
+`mailto:web-push-spike@example.com` (the value the spike used with Apple), restart Terminal 1 and try a new order.
+
+### 4.2 Phones used
+
+| Phone | Model | System version | Browser and version | Silent / Focus / Do Not Disturb during the test | Date |
+|---|---|---|---|---|---|
+| Android | | | | | |
+| iPhone | | | | | |
+
+### 4.3 Scenarios
+
+**1. Android Chrome: allow, then READY** (FR-12, AT-05)
+1. Add an order on the board. Open the customer link in Chrome and claim it. The page must **not** ask for anything yet.
+2. Tap **Notify me when it's ready**, then **Allow** (Android may ask a second time for Chrome itself). The page says
+   that notifications are on.
+3. Go to the phone's Home Screen, so the page is in the background. On the board: Start preparing, then Mark ready. Count the
+   seconds from your Mark ready tap until the notification shows.
+4. Tap the notification: the order page opens, green.
+5. Repeat with a new order and the phone **locked**.
+
+| Case | Notification shown? | Seconds after Mark ready | How many | Text correct? | Tap opens the order page? | Notes |
+|---|---|---|---|---|---|---|
+| Page in the background | | | | | | |
+| Phone locked | | | | | | |
+
+**2. iPhone: Home Screen app first** (FR-12, ADR-0007 §4 and §6)
+1. Open the customer link in **Safari** and claim a new order. The page shows the install card, not the notify button.
+2. Follow the card: Share → Add to Home Screen (if you see **Open as Web App**, leave it on) → Add. Open the new icon.
+3. **Look carefully here:** the app should open on the restaurant's page with the order number field, without Safari's
+   address bar. Type the number again.
+4. Tap **Notify me when it's ready**, then **Allow**.
+5. Go to the Home Screen, mark the order READY on the board, and count the seconds. Repeat with a new order and the phone locked.
+6. Repeat steps 1 and 2 once, adding the icon from the **first page** (before typing a number) instead of the order page.
+
+| Case | Install card shown in Safari? | App opens on the number page, no address bar? | Notification shown? | Seconds after Mark ready | Tap opens the order page? | Notes |
+|---|---|---|---|---|---|---|
+| Icon added from the order page, app in the background | | | | | | |
+| Icon added from the order page, phone locked | | | | | | |
+| Icon added from the first page | | | | | | |
+
+**3. Say no** (AT-08): on one phone, claim a new order, tap the notify button and choose **Don't allow / Block**. Leave the page
+open and mark the order READY. To undo it afterwards: Android, the icon left of the address → Permissions → Reset;
+iPhone, delete the icon and add it again.
+
+| Phone | Page says "You blocked notifications…"? | Page turned READY by itself? | Seconds | Any notification? (expected: none) | Notes |
+|---|---|---|---|---|---|
+| | | | | | |
+
+**4. Two phones on one order** (FR-09, AT-04): claim the same new order on both phones, turn notifications on for both, mark
+READY.
+
+| Phone | Notification shown? | How many (expected: one each) | Seconds | Notes |
+|---|---|---|---|---|
+| Android | | | | |
+| iPhone | | | | |
+
+**5. Sending is down** (AT-07): claim a new order and turn notifications on. Stop the function (Ctrl+C in Terminal 1). Mark READY
+with the order page open. Then start the function again **within 5 minutes** (a notification older than 10 minutes is not sent)
+and put the page in the background.
+
+| Phone | Page turned READY while the function was stopped? | Notification after the restart? | Seconds after the restart | How many (expected: one) | Notes |
+|---|---|---|---|---|---|
+| | | | | | |
+
+**6. Remove a phone** (FR-09): claim a new order on both phones, notifications on for both. On the first phone, remove the
+**other phone** in the list. Mark READY.
+
+| Phone | Notification shown? | Page | Notes |
+|---|---|---|---|
+| First phone (kept; expected: one) | | | |
+| Removed phone (expected: none) | | | |
+
+Also: with a new order, turn notifications on, tap **Turn off notifications**, mark READY. Notification shown (expected: none)? ______
+
+**7. Arabic** (FR-18): set each phone's language to Arabic, claim a new order, turn notifications on, mark READY.
+
+| Phone | Page right-to-left, button and texts in Arabic? | Notification text in Arabic, readable? | Wording to change (native reader) | Notes |
+|---|---|---|---|---|
+| Android | | | | |
+| iPhone | | | | |
+
+### 4.4 What automated checks cover, and what they cannot
+
+Checked in desktop Chromium (`apps/web/e2e/customer-notifications.spec.ts`, `service-worker.spec.ts`): every state of the
+notification area, no question before the tap, blocked and failed flows with READY by polling, two phones, turning off and
+leaving, Arabic, the install card with faked iPhone features, the manifest's content, and the real service worker given a
+push event by the browser's developer tools. The permission question and the push service were faked there.
+
+**Not verified by anyone yet:** everything in the tables above. That includes any real phone, any real push service, and
+whether an iPhone uses the manifest to open the Home Screen app on the branch page.

@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
 import type { ClaimAnswer, ClaimService } from "./claim-service";
 import { DEVICE_COOKIE, SESSION_COOKIE, createCustomerRoutes } from "./customer-routes";
+import { BRANCH_COOKIE } from "./install-manifest";
 import { CUSTOMER_SETTINGS } from "./settings";
 import { createRandomToken, isWellFormedToken } from "./tokens";
 
@@ -98,6 +99,25 @@ describe("FR-08 POST /api/customer/claim", () => {
       session,
       `${SESSION_COOKIE}=${TOKEN}; Path=/; Max-Age=${CUSTOMER_SETTINGS.sessionTtlMs / 1000}; HttpOnly; SameSite=Lax`,
     );
+  });
+
+  it("ADR-0007 §6 a successful claim remembers the branch for the Home Screen app, only while push is configured", async () => {
+    const push = (isConfigured: boolean) => ({
+      isConfigured: () => isConfigured,
+      state: async () => ({ configured: false, subscribed: false }) as const,
+    });
+    const branchCookie = async (options: FakeServiceOptions, isConfigured: boolean) => {
+      const routes = createCustomerRoutes(() => fakeService(options).service, CUSTOMER_SETTINGS, () => push(isConfigured));
+      const response = await routes.claim(post("/api/customer/claim", { body: claimBody }));
+      return setCookies(response).find((cookie) => cookie.startsWith(`${BRANCH_COOKIE}=`));
+    };
+    assert.equal(
+      await branchCookie({}, true),
+      `${BRANCH_COOKIE}=${BRANCH_ID}; Path=/; Max-Age=${CUSTOMER_SETTINGS.sessionTtlMs / 1000}; HttpOnly; SameSite=Lax`,
+    );
+    assert.equal(await branchCookie({}, false), undefined);
+    // AT-03: a refused claim sets nothing that depends on the branch.
+    assert.equal(await branchCookie({ claim: { kind: "failed" } }, true), undefined);
   });
 
   it("cookies are Secure on https (and not on local http, checked above)", async () => {

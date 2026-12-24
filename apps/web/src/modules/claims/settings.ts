@@ -37,11 +37,6 @@ export interface CustomerSettings {
   /** Every claim answer, success or failure, takes at least this long (AT-03: timing reveals nothing). */
   readonly minClaimResponseMs: number;
   /**
-   * Install prompt and notification wording are shown only when true. Stays false: from slice 06 the status page
-   * decides from the server answer `push.configured` instead (slice 06b switches the page over).
-   */
-  readonly notificationsEnabled: boolean;
-  /**
    * SECURITY (SSRF): push services a browser subscription may point at (exact host, or one label under "*.").
    * Must equal PUSH_SETTINGS.allowedPushHosts in supabase/functions/_shared/settings.ts and the table check of
    * migration 20261210100000 (supabase/functions/_shared/settings-sync.test.ts).
@@ -68,7 +63,6 @@ export const CUSTOMER_SETTINGS: CustomerSettings = Object.freeze({
     perBranch: 300,
   }),
   minClaimResponseMs: 300,
-  notificationsEnabled: false,
   pushHostAllowlist: Object.freeze([
     "fcm.googleapis.com",
     "updates.push.services.mozilla.com",
