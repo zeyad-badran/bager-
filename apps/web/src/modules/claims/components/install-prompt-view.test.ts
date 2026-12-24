@@ -1,27 +1,22 @@
 /**
- * Tests for the InstallPrompt component: absent while notifications are disabled (slice 03 default), and the
+ * Tests for the InstallPrompt component: absent unless the page enables it, and the
  * install steps follow ADR-0007 §6 when shown.
  *
  * Module:   claims
- * Serves:   FR-12, AT-08 · ADR-0007 §5 (wording), §6 (install prompt rules) · slice 03 item 5
+ * Serves:   FR-12, AT-08 · ADR-0007 §5 (wording), §6 (install prompt rules) · slice 03 item 5, slice 06b item 6
  */
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "vitest";
 import { MESSAGES } from "../../shared";
-import { CUSTOMER_SETTINGS } from "../settings";
 import { InstallPrompt, InstallSteps } from "./InstallPrompt";
 
 const noop = () => undefined;
 
-describe("slice 03 item 5: InstallPrompt is off while notificationsEnabled is false", () => {
-  it("the setting is false in this slice", () => {
-    assert.equal(CUSTOMER_SETTINGS.notificationsEnabled, false);
-  });
-
-  it("renders nothing with the default setting", () => {
-    assert.equal(renderToStaticMarkup(createElement(InstallPrompt, { locale: "en" })), "");
+describe("slice 06b item 6: InstallPrompt is off unless the page enables it", () => {
+  it("renders nothing when not enabled", () => {
+    assert.equal(renderToStaticMarkup(createElement(InstallPrompt, { locale: "en", enabled: false })), "");
   });
 
   it("renders nothing on the server even when enabled (it decides only in the browser, after the claim)", () => {

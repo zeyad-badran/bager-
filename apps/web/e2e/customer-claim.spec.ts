@@ -92,8 +92,13 @@ test.describe("FR-13 status page", () => {
     await expect(page.getByTestId("order-number")).toHaveText(ticket);
     await expect(page.getByTestId("status-card")).toContainText(en["customer.status.new"]);
     await expect(page.getByTestId("keep-open")).toHaveText(en["customer.order.keepOpen"]);
-    // ADR-0007 §6 / slice 03 item 5: the install card stays off while notificationsEnabled is false.
+    // Slice 06b: without push on the server there is no install card, no notification area, no manifest and no branch cookie.
     await expect(page.getByTestId("install-prompt")).toHaveCount(0);
+    await expect(page.getByTestId("notification-area")).toHaveCount(0);
+    await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
+    expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain("bager_branch");
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+    expect((await page.request.get(`${ENTRY_URL}/manifest.webmanifest`)).status()).toBe(404);
     await expect(page).toHaveTitle(formatMessage("en", "customer.order.title", { number: ticket }));
   });
 

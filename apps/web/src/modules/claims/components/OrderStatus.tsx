@@ -5,7 +5,8 @@
  * Module:   claims
  * Serves:   FR-13 (status page), FR-12 (in-page READY alert half), FR-09 (devices panel), AT-04, AT-08
  *           (open-page half: "Keep this page open. It updates by itself.") · ADR-0006 (receipt check hint),
- *           ADR-0007 §1 (polling), §5 (wording) · WCAG 2.2 AA · slice 03 items 4 and 5
+ *           ADR-0007 §1 (polling), §5 (wording) · WCAG 2.2 AA · slice 03 items 4 and 5,
+ *           slice 06b item 6 (notification area, only when `push.configured`)
  * Protects: a polling error shows a calm "reconnecting" line and keeps the last REAL status (never a guessed
  *           one); colour is never the only signal; no sound without a user gesture; motion respects
  *           prefers-reduced-motion (Tailwind `motion-safe:`).
@@ -15,12 +16,13 @@
 import { ChefHat, CircleCheck, CircleX, Clock, PackageCheck, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatMessage, translate, type Locale, type MessageKey } from "../../shared";
-import type { CustomerOrderBody } from "../claim-service";
+import { saysKeepPageOpen } from "../notification-view";
+import type { CustomerOrderPageBody } from "../order-with-push";
 import { initialPollState, nextPollStep, type PollEvent, type PollResult, type PollState } from "../polling";
-import { CUSTOMER_SETTINGS } from "../settings";
 import { STATUS_PRESENTATION, documentTitle, formatClockTime, type StatusIcon, type StatusTone } from "../status-view";
 import { DevicesPanel } from "./DevicesPanel";
-import { InstallPrompt } from "./InstallPrompt";
+import { NotificationArea } from "./NotificationArea";
+import { useNotifications } from "./use-notifications";
 
 /** Short-pause-short. Works only while the page is open, on phones that support it (ADR-0007 §4: Android yes, iPhone no). */
 const READY_VIBRATION_PATTERN_MS = [200, 100, 200];
@@ -45,11 +47,11 @@ const TONE_CLASSES: Record<StatusTone, string> = {
 type SessionEnd = "left" | "gone";
 
 /** Poll /api/customer/order with the ETag; turn the HTTP answer into a PollResult. */
-async function pollOrder(etag: string | null): Promise<{ result: PollResult; body?: CustomerOrderBody; etag?: string | null }> {
+async function pollOrder(etag: string | null): Promise<{ result: PollResult; body?: CustomerOrderPageBody; etag?: string | null }> {
   try {
     const response = await fetch("/api/customer/order", { headers: etag ? { "if-none-match": etag } : {}, cache: "no-store" });
     if (response.status === 200) {
-      const body = (await response.json()) as CustomerOrderBody;
+      const body = (await response.json()) as CustomerOrderPageBody;
       return { result: { kind: "ok", pollAfterMs: body.pollAfterMs, ended: body.ended }, body, etag: response.headers.get("etag") };
     }
     if (response.status === 304) return { result: { kind: "not-modified" } };
@@ -61,7 +63,7 @@ async function pollOrder(etag: string | null): Promise<{ result: PollResult; bod
 }
 
 /** Runs the polling state machine with real timers and page events. Returns the latest order and flags. */
-function useOrderPolling(initial: CustomerOrderBody, initialEtag: string) {
+function useOrderPolling(initial: CustomerOrderPageBody, initialEtag: string) {
   const [order, setOrder] = useState(initial);
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [sessionEnd, setSessionEnd] = useState<SessionEnd | null>(null);
@@ -136,8 +138,9 @@ export function NoOrder({ locale, reason = "gone" }: { locale: Locale; reason?: 
   );
 }
 
-export function OrderStatus({ locale, initial, initialEtag }: { locale: Locale; initial: CustomerOrderBody; initialEtag: string }) {
+export function OrderStatus({ locale, initial, initialEtag }: { locale: Locale; initial: CustomerOrderPageBody; initialEtag: string }) {
   const { order, isReconnecting, sessionEnd, setSessionEnd } = useOrderPolling(initial, initialEtag);
+  const { stopBeforeLeaving, ...notifications } = useNotifications(order, locale);
   const previousStatus = useRef(initial.status);
   const onSessionEnded = useCallback((reason: SessionEnd) => setSessionEnd(reason), [setSessionEnd]);
   const t = (key: MessageKey) => translate(locale, key);
@@ -214,16 +217,16 @@ export function OrderStatus({ locale, initial, initialEtag }: { locale: Locale; 
         </p>
       ) : null}
 
-      {/* AT-08 open-page half: without notifications, the page itself is the alert. */}
-      {!CUSTOMER_SETTINGS.notificationsEnabled && !order.ended ? (
+      {/* AT-08 open-page half: the page itself is the alert, whatever happens with notifications. */}
+      {!order.ended && !saysKeepPageOpen(notifications.view) ? (
         <p data-testid="keep-open" className="text-start font-medium">
           {t("customer.order.keepOpen")}
         </p>
       ) : null}
 
-      <InstallPrompt locale={locale} />
+      <NotificationArea locale={locale} {...notifications} />
 
-      {order.ended ? null : <DevicesPanel locale={locale} onSessionEnded={onSessionEnded} />}
+      {order.ended ? null : <DevicesPanel locale={locale} onSessionEnded={onSessionEnded} beforeLeave={stopBeforeLeaving} />}
     </main>
   );
 }

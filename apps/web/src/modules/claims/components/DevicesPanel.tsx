@@ -4,7 +4,7 @@
  *
  * Module:   claims
  * Serves:   FR-09 (multiple devices, revocation), AT-04 · ADR-0006 (no order numbers or other customers'
- *           data appear) · WCAG 2.2 AA (named buttons, 44 px targets) · slice 03 item 4
+ *           data appear) · WCAG 2.2 AA (named buttons, 44 px targets) · slice 03 item 4, slice 06b item 6
  */
 "use client";
 
@@ -31,7 +31,14 @@ async function loadDevices(): Promise<DevicesLoad> {
   }
 }
 
-export function DevicesPanel({ locale, onSessionEnded }: { locale: Locale; onSessionEnded: (reason: SessionEnd) => void }) {
+interface DevicesPanelProps {
+  readonly locale: Locale;
+  readonly onSessionEnded: (reason: SessionEnd) => void;
+  /** Runs before this phone stops following, while its session still works (turns notifications off). Never throws. */
+  readonly beforeLeave: () => Promise<void>;
+}
+
+export function DevicesPanel({ locale, onSessionEnded, beforeLeave }: DevicesPanelProps) {
   const [devices, setDevices] = useState<CustomerDeviceView[] | null>(null);
   const [hasError, setHasError] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -78,6 +85,7 @@ export function DevicesPanel({ locale, onSessionEnded }: { locale: Locale; onSes
   async function leave() {
     setBusyId("self");
     try {
+      await beforeLeave();
       const response = await fetch("/api/customer/leave", { method: "POST", headers: JSON_HEADERS, body: "{}" });
       if (response.ok) return onSessionEnded("left");
       setHasError(true);

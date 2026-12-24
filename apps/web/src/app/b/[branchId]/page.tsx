@@ -4,11 +4,12 @@
  *
  * Module:   app routes (apps/web/src/app/b)
  * Serves:   FR-07 (customer QR entry), FR-08, AT-03 (unknown and inactive look identical), FR-18 (locale from
- *           Accept-Language via request-locale.ts; layout sets lang/dir) · ADR-0006 · slice 03 item 4
+ *           Accept-Language via request-locale.ts; layout sets lang/dir) · ADR-0006 · slice 03 item 4,
+ *           ADR-0007 §6 (manifest link: the Home Screen app opens on this page) · slice 06b item 6
  * Thin page: names come from the claims module (get_branch_identity); the form posts to /api/customer/claim.
  */
 import type { Metadata } from "next";
-import { ClaimForm, getClaimService, type BranchIdentity } from "@/modules/claims";
+import { ClaimForm, branchManifestPath, getClaimService, isPushConfigured, type BranchIdentity } from "@/modules/claims";
 import { translate, type Locale } from "@/modules/shared";
 import { getRequestLocale } from "@/lib/request-locale";
 
@@ -31,7 +32,9 @@ async function lookUpBranch(branchId: string): Promise<Lookup> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const [{ branchId }, locale] = await Promise.all([params, getRequestLocale()]);
   const lookup = await lookUpBranch(branchId);
-  return { title: lookup.kind === "active" ? lookup.identity.restaurantName : translate(locale, "app.name") };
+  if (lookup.kind !== "active") return { title: translate(locale, "app.name") };
+  const manifest = isPushConfigured() ? branchManifestPath(branchId) : null;
+  return { title: lookup.identity.restaurantName, ...(manifest === null ? {} : { manifest }) };
 }
 
 function Message({ locale, titleKey, bodyKey }: { locale: Locale; titleKey: "customer.inactive.title" | "common.error"; bodyKey?: "customer.inactive.body" }) {

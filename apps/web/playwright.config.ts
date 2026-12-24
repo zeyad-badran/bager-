@@ -5,18 +5,21 @@
  * Serves:   ADR-0001 (Playwright) · FR-18 (LTR/RTL proven in a real browser) · slice 01b items 1 and 3
  *           · slice 03 item 6 (customer pages: FR-07, FR-09, FR-12, FR-13, AT-03, AT-04, AT-08)
  *           · slice 04 Acceptance (staff sign-in: FR-02, FR-03, AT-11, FR-18) · slice 05 (queue board: FR-11, AT-06, AT-11)
+ *           · slice 06b item 7 (notification area: FR-12, AT-08, on a second server with push configured)
  *
  * Runs against a production build (`next build` + `next start`) so the test sees what users would
- * get, not the dev server. Chromium only for now; Safari/Firefox are added when Web Push lands
- * (iOS behaviour is checked by hand, see docs/manual-test-customer-claim.md).
+ * get, not the dev server. Chromium only: Web Push on real
+ * phones is checked by hand (docs/manual-test-notifications.md section 4).
  *
  * No database: the app's SUPABASE_URL points at e2e/support/fake-supabase.mjs, an in-memory stand-in for
- * the six customer functions, and NEXT_PUBLIC_SUPABASE_URL at e2e/support/fake-staff-auth.mjs, a stand-in for
+ * the customer functions, and NEXT_PUBLIC_SUPABASE_URL at e2e/support/fake-staff-auth.mjs, a stand-in for
  * Supabase Auth and the staff tables. NEXT_PUBLIC_ values are built into the bundle, so the build below uses them.
+ * Two app servers share one build: the first has NO push key (every older test runs there, so it also proves the page is
+ * unchanged without push), the second has a throwaway VAPID PUBLIC key; its private half is dropped at once.
  * The values below are throwaway TEST values, not credentials: the fakes ignore the service and anon keys, and
  * the claim server key is random for every run and never written anywhere.
  */
-import { randomBytes } from "node:crypto";
+import { createECDH, randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 import FAKE from "./e2e/support/fake-data.json";
 import FAKE_STAFF from "./e2e/support/fake-staff-data.json";
@@ -30,6 +33,15 @@ const FAKE_STAFF_URL = `http://127.0.0.1:${FAKE_STAFF.port}`;
 const SERVER_START_TIMEOUT_MS = 180_000;
 /** tokens.ts requires at least 32 bytes; 48 random bytes in base64 is 64 characters. */
 const TEST_CLAIM_KEY_BYTES = 48;
+
+const CLAIM_ENV = {
+  SUPABASE_URL: FAKE_SUPABASE_URL,
+  SUPABASE_SERVICE_ROLE_KEY: "e2e-fake-service-role",
+  CLAIM_SERVER_KEY: randomBytes(TEST_CLAIM_KEY_BYTES).toString("base64"),
+  NEXT_PUBLIC_SUPABASE_URL: FAKE_STAFF_URL,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e-fake-anon-key",
+};
+const THROWAWAY_VAPID_PUBLIC_KEY = createECDH("prime256v1").generateKeys("base64url");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -57,13 +69,16 @@ export default defineConfig({
       url: BASE_URL,
       reuseExistingServer: !process.env.CI,
       timeout: SERVER_START_TIMEOUT_MS,
-      env: {
-        SUPABASE_URL: FAKE_SUPABASE_URL,
-        SUPABASE_SERVICE_ROLE_KEY: "e2e-fake-service-role",
-        CLAIM_SERVER_KEY: randomBytes(TEST_CLAIM_KEY_BYTES).toString("base64"),
-        NEXT_PUBLIC_SUPABASE_URL: FAKE_STAFF_URL,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e-fake-anon-key",
-      },
+      // Set, but empty: a developer's own .env.local cannot turn push on for this server.
+      env: { ...CLAIM_ENV, VAPID_PUBLIC_KEY: "" },
+    },
+    {
+      // Starts after the build above: Playwright starts these servers one after the other.
+      command: `pnpm start --port ${FAKE.pushAppPort}`,
+      url: `http://127.0.0.1:${FAKE.pushAppPort}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: SERVER_START_TIMEOUT_MS,
+      env: { ...CLAIM_ENV, VAPID_PUBLIC_KEY: THROWAWAY_VAPID_PUBLIC_KEY },
     },
   ],
 });

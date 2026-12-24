@@ -1,9 +1,10 @@
 /**
- * Fake Supabase (PostgREST) for the Playwright smoke tests: answers the six customer functions the claims
+ * Fake Supabase (PostgREST) for the Playwright smoke tests: answers the customer functions the claims
  * repository calls, from memory, so the customer pages can be driven in a browser without Docker or a database.
  *
  * Module:   e2e support (apps/web/e2e)
- * Serves:   FR-07, FR-08, FR-09, FR-12, FR-13, AT-03, AT-04, AT-08 · slice 03 item 6 (Playwright smoke tests)
+ * Serves:   FR-07, FR-08, FR-09, FR-12, FR-13, AT-03, AT-04, AT-08 · slice 03 item 6 (Playwright smoke tests),
+ *           slice 06b item 7 (the three push functions of migration 20261210100400)
  * Protects: TEST ONLY. It is never imported by product code; the app reaches it only because playwright.config.ts
  *           points SUPABASE_URL at it. The real rules (rate limits, identical failures, hashing) live in the database
  *           and are covered by `pnpm test:db`; this fake models only what the pages need to show.
@@ -12,6 +13,7 @@
  *   POST /rest/v1/rpc/<fn>   JSON arguments in, PostgREST-shaped JSON out.
  *   GET  /health             200 "ok" (Playwright waits for it).
  *   POST /__control/status   {"ticket":"42","status":"ready"}: staff changes an order (test helper).
+ *   POST /__control/push     {"ticket":"42"}: the languages of the live push subscriptions of an order (test helper).
  * Data (fake-data.json): one active branch; every other id (inactive, unknown) has no identity. On the active branch every
  * ticket of digits is a NEW order, created on first claim, EXCEPT "0" which does not exist. Each test uses its own
  * ticket number, so tests running in parallel never share an order.
@@ -113,7 +115,28 @@ const functions = {
     session.revoked = true;
     return true;
   },
+
+  save_push_subscription: ({ p_token_hash, p_locale }) => {
+    const session = liveSession(p_token_hash);
+    if (!session || TERMINAL.has(orders.get(session.ticket).status)) return false;
+    session.pushLocale = p_locale;
+    return true;
+  },
+
+  remove_push_subscription: ({ p_token_hash }) => {
+    const session = sessions.get(p_token_hash);
+    if (!session) return false;
+    session.pushLocale = null;
+    return true;
+  },
+
+  has_push_subscription: ({ p_token_hash }) => Boolean(liveSession(p_token_hash)?.pushLocale),
 };
+
+/** Live phones only, like the database: ending a session disables its subscription. */
+function pushLocales({ ticket }) {
+  return orderSessions(String(ticket)).flatMap((session) => session.pushLocale ?? []);
+}
 
 function setStatus({ ticket, status }) {
   const order = orders.get(String(ticket));
@@ -149,6 +172,9 @@ const server = createServer(async (request, response) => {
   try {
     if (request.method === "POST" && url.pathname === "/__control/status") {
       return send(response, setStatus(await readJson(request)) ? 200 : 404, null);
+    }
+    if (request.method === "POST" && url.pathname === "/__control/push") {
+      return send(response, 200, pushLocales(await readJson(request)));
     }
     const match = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(url.pathname);
     if (request.method === "POST" && match && functions[match[1]]) {

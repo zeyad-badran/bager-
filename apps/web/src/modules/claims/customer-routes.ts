@@ -5,7 +5,8 @@
  *
  * Module:   claims
  * Serves:   FR-08, FR-09, FR-12, FR-13, AT-03, AT-04 · ADR-0006 (identical failures, no listing, signed
- *           revocable session in a cookie), ADR-0007 §1 (ETag/304) · slice 03 item 4, slice 06a item 3 (push state)
+ *           revocable session in a cookie), ADR-0007 §1 (ETag/304) · slice 03 item 4, slice 06a item 3 (push state),
+ *           slice 06b item 6 (branch cookie for the Home Screen app)
  * Protects: every answer is `Cache-Control: no-store`; refusals are byte-identical; cookies are
  *           HttpOnly and SameSite=Lax; state-changing routes refuse cross-site requests.
  */
@@ -23,7 +24,9 @@ import {
   unauthorized,
   type JsonBody,
 } from "./customer-http";
-import { withPushEtag, type PushService, type PushState } from "./push-service";
+import { BRANCH_COOKIE, branchManifestPath } from "./install-manifest";
+import { readOrderWithPush } from "./order-with-push";
+import type { PushService, PushState } from "./push-service";
 import { CUSTOMER_SETTINGS, type CustomerSettings } from "./settings";
 import { createRandomToken, isWellFormedToken } from "./tokens";
 
@@ -36,8 +39,14 @@ export const DEVICE_COOKIE = "bager_device";
 const CLAIM_BODY_MAX_BYTES = 1_024;
 const MS_PER_SECOND = 1_000;
 
-/** Push state used when no push service is wired in (tests of the claim routes, or push not built). */
-const PUSH_OFF: Pick<PushService, "state"> = { state: async (): Promise<PushState> => ({ configured: false, subscribed: false }) };
+/** The parts of the push service these routes use. */
+type RoutePushService = Pick<PushService, "state" | "isConfigured">;
+
+/** Used when no push service is wired in (tests of the claim routes). */
+const PUSH_OFF: RoutePushService = {
+  isConfigured: () => false,
+  state: async (): Promise<PushState> => ({ configured: false, subscribed: false }),
+};
 
 /** Answers whose bytes must not differ between refusal reasons. */
 const CLAIM_FAILED: JsonBody = { error: "CLAIM_FAILED" };
@@ -73,15 +82,23 @@ export interface CustomerRoutes {
 export function createCustomerRoutes(
   getService: () => ClaimService,
   settings: CustomerSettings = CUSTOMER_SETTINGS,
-  getPushService: () => Pick<PushService, "state"> = () => PUSH_OFF,
+  getPushService: () => RoutePushService = () => PUSH_OFF,
 ): CustomerRoutes {
   const sessionCookieMaxAge = settings.sessionTtlMs / MS_PER_SECOND;
-  function claimResponse(request: Request, answer: ClaimAnswer, newDeviceCookie: string | null): Response {
+
+  /** ADR-0007 §6: remember the branch so /order can link its manifest; only while notifications can be sent. */
+  function branchCookies(request: Request, branchId: unknown): string[] {
+    if (typeof branchId !== "string" || branchManifestPath(branchId) === null || !getPushService().isConfigured()) return [];
+    return [serializeCookie(BRANCH_COOKIE, branchId, { maxAgeSeconds: sessionCookieMaxAge, secure: isSecureRequest(request) })];
+  }
+
+  function claimResponse(request: Request, answer: ClaimAnswer, newDeviceCookie: string | null, branchId: unknown): Response {
     const secure = isSecureRequest(request);
     const cookies = newDeviceCookie === null ? [] : [newDeviceCookie];
     switch (answer.kind) {
       case "ok":
         cookies.unshift(serializeCookie(SESSION_COOKIE, answer.sessionToken, { maxAgeSeconds: sessionCookieMaxAge, secure }));
+        cookies.push(...branchCookies(request, branchId));
         return json(200, { ok: true }, {}, cookies);
       case "rate_limited":
         return json(429, { error: "RATE_LIMITED" }, { "retry-after": String(answer.retryAfterSeconds) }, cookies);
@@ -111,18 +128,17 @@ export function createCustomerRoutes(
         clientIp: clientIpFromHeaders(request.headers),
         currentSessionToken: readCookie(request, SESSION_COOKIE),
       });
-      return claimResponse(request, answer, newDeviceCookie);
+      return claimResponse(request, answer, newDeviceCookie, body.branchId);
     }),
 
     order: guarded("order", async (request) => {
       const token = readCookie(request, SESSION_COOKIE);
-      const result = await getService().readOrder(token);
+      // FR-12: the body also says whether this server sends notifications and whether this phone gets them (slice 06a).
+      const result = await readOrderWithPush(getService(), getPushService(), token);
       if (result === null) return unauthorized(request);
-      // FR-12: whether this server sends notifications and whether this phone follows by notification (slice 06a).
-      const push = await getPushService().state(token);
-      const etag = withPushEtag(result.etag, push);
+      const { body, etag } = result;
       if (request.headers.get("if-none-match") === etag) return json(304, null, { etag });
-      return json(200, { ...result.body, push }, { etag });
+      return json(200, { ...body }, { etag });
     }),
 
     devices: guarded("devices", async (request) => {
