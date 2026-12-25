@@ -17,7 +17,7 @@ export {
   type CustomerOrderBody,
 } from "./claim-service";
 export { DEVICE_COOKIE, SESSION_COOKIE, type CustomerRoutes } from "./customer-routes";
-export { BRANCH_COOKIE, branchManifestPath, buildBranchManifest } from "./install-manifest";
+export { BRANCH_COOKIE, branchEntryPath, branchManifestPath, buildBranchManifest } from "./install-manifest";
 export { type CustomerOrderPageBody } from "./order-with-push";
 export { type PushRoutes } from "./push-routes";
 export { type PushState } from "./push-service";

@@ -46,7 +46,10 @@ export interface CustomerSettings {
   readonly pushBodyMaxBytes: number;
   /** Longest ticket number accepted; matches the orders_ticket_number_length check (migration 20261123100000). */
   readonly ticketNumberMaxLength: number;
-  /** Lifetime of the `bager_device` rate-limit cookie: 400 days, the longest Max-Age browsers honour. */
+  /**
+   * Lifetime of the `bager_device` rate-limit cookie and of `bager_branch` (which must outlive the session: the way back
+   * to the number page is needed most when the session has ended): 400 days, the longest Max-Age browsers honour.
+   */
   readonly deviceCookieMaxAgeMs: number;
 }
 

@@ -21,6 +21,7 @@ import type { CustomerOrderPageBody } from "../order-with-push";
 import { initialPollState, nextPollStep, type PollEvent, type PollResult, type PollState } from "../polling";
 import { STATUS_PRESENTATION, documentTitle, formatClockTime, type StatusIcon, type StatusTone } from "../status-view";
 import { DevicesPanel } from "./DevicesPanel";
+import { EntryLink } from "./EntryLink";
 import { NotificationArea } from "./NotificationArea";
 import { useNotifications } from "./use-notifications";
 
@@ -126,19 +127,28 @@ function useOrderPolling(initial: CustomerOrderPageBody, initialEtag: string) {
   return { order, isReconnecting, sessionEnd, setSessionEnd };
 }
 
-/** The page body when this phone no longer follows an order. */
-export function NoOrder({ locale, reason = "gone" }: { locale: Locale; reason?: SessionEnd }) {
+/** The page body when this phone no longer follows an order. `entryPath` leads back to the branch's number page. */
+export function NoOrder({ locale, entryPath, reason = "gone" }: { locale: Locale; entryPath: string | null; reason?: SessionEnd }) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-3 p-4 text-start">
       <h1 className="text-2xl font-bold">
         {translate(locale, reason === "left" ? "customer.devices.left" : "customer.order.gone.title")}
       </h1>
       <p>{translate(locale, "customer.order.gone.body")}</p>
+      <EntryLink locale={locale} href={entryPath} labelKey="customer.order.enterNumber" />
     </main>
   );
 }
 
-export function OrderStatus({ locale, initial, initialEtag }: { locale: Locale; initial: CustomerOrderPageBody; initialEtag: string }) {
+export interface OrderStatusProps {
+  readonly locale: Locale;
+  readonly initial: CustomerOrderPageBody;
+  readonly initialEtag: string;
+  /** This branch's number page, or null when unknown. */
+  readonly entryPath: string | null;
+}
+
+export function OrderStatus({ locale, initial, initialEtag, entryPath }: OrderStatusProps) {
   const { order, isReconnecting, sessionEnd, setSessionEnd } = useOrderPolling(initial, initialEtag);
   const { stopBeforeLeaving, ...notifications } = useNotifications(order, locale);
   const previousStatus = useRef(initial.status);
@@ -154,7 +164,7 @@ export function OrderStatus({ locale, initial, initialEtag }: { locale: Locale; 
     previousStatus.current = order.status;
   }, [locale, order.status, order.ticketNumber]);
 
-  if (sessionEnd !== null) return <NoOrder locale={locale} reason={sessionEnd} />;
+  if (sessionEnd !== null) return <NoOrder locale={locale} entryPath={entryPath} reason={sessionEnd} />;
 
   const view = STATUS_PRESENTATION[order.status];
   const Icon = ICONS[view.icon];
@@ -226,7 +236,16 @@ export function OrderStatus({ locale, initial, initialEtag }: { locale: Locale; 
 
       <NotificationArea locale={locale} {...notifications} />
 
-      {order.ended ? null : <DevicesPanel locale={locale} onSessionEnded={onSessionEnded} beforeLeave={stopBeforeLeaving} />}
+      {order.ended ? null : (
+        <DevicesPanel locale={locale} devices={order.devices} onSessionEnded={onSessionEnded} beforeLeave={stopBeforeLeaving} />
+      )}
+
+      <EntryLink
+        locale={locale}
+        href={entryPath}
+        labelKey="customer.order.enterAnother"
+        hintKey={order.ended ? undefined : "customer.order.enterAnotherHint"}
+      />
     </main>
   );
 }

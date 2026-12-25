@@ -101,23 +101,17 @@ describe("FR-08 POST /api/customer/claim", () => {
     );
   });
 
-  it("ADR-0007 §6 a successful claim remembers the branch for the Home Screen app, only while push is configured", async () => {
-    const push = (isConfigured: boolean) => ({
-      isConfigured: () => isConfigured,
-      state: async () => ({ configured: false, subscribed: false }) as const,
-    });
-    const branchCookie = async (options: FakeServiceOptions, isConfigured: boolean) => {
-      const routes = createCustomerRoutes(() => fakeService(options).service, CUSTOMER_SETTINGS, () => push(isConfigured));
-      const response = await routes.claim(post("/api/customer/claim", { body: claimBody }));
+  it("FR-13 a successful claim remembers the branch, so /order can lead back to its number page", async () => {
+    const branchCookie = async (options: FakeServiceOptions) => {
+      const response = await fakeService(options).routes.claim(post("/api/customer/claim", { body: claimBody }));
       return setCookies(response).find((cookie) => cookie.startsWith(`${BRANCH_COOKIE}=`));
     };
     assert.equal(
-      await branchCookie({}, true),
-      `${BRANCH_COOKIE}=${BRANCH_ID}; Path=/; Max-Age=${CUSTOMER_SETTINGS.sessionTtlMs / 1000}; HttpOnly; SameSite=Lax`,
+      await branchCookie({}),
+      `${BRANCH_COOKIE}=${BRANCH_ID}; Path=/; Max-Age=${CUSTOMER_SETTINGS.deviceCookieMaxAgeMs / 1000}; HttpOnly; SameSite=Lax`, // outlives the session on purpose
     );
-    assert.equal(await branchCookie({}, false), undefined);
     // AT-03: a refused claim sets nothing that depends on the branch.
-    assert.equal(await branchCookie({ claim: { kind: "failed" } }, true), undefined);
+    assert.equal(await branchCookie({ claim: { kind: "failed" } }), undefined);
   });
 
   it("cookies are Secure on https (and not on local http, checked above)", async () => {
@@ -253,18 +247,22 @@ describe("FR-13 GET /api/customer/order", () => {
     const { routes } = fakeService();
     const response = await routes.order(get("/api/customer/order", withCookies({ [SESSION_COOKIE]: TOKEN })));
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get("etag"), '"2-preparing-0-p00"');
-    assert.deepEqual(await response.json(), { ...ORDER_BODY, push: { configured: false, subscribed: false } });
+    assert.match(response.headers.get("etag") ?? "", /^"2-preparing-0-p00-d[A-Za-z0-9_-]+"$/);
+    assert.deepEqual(await response.json(), {
+      ...ORDER_BODY,
+      push: { configured: false, subscribed: false },
+      devices: [{ id: "s1", createdAt: "t", isThisDevice: true }],
+    });
   });
 
   it("answers 304 with no body when If-None-Match matches", async () => {
     const { routes } = fakeService();
-    const response = await routes.order(
-      get("/api/customer/order", { ...withCookies({ [SESSION_COOKIE]: TOKEN }), "if-none-match": '"2-preparing-0-p00"' }),
-    );
+    const cookies = withCookies({ [SESSION_COOKIE]: TOKEN });
+    const etag = (await routes.order(get("/api/customer/order", cookies))).headers.get("etag") ?? "";
+    const response = await routes.order(get("/api/customer/order", { ...cookies, "if-none-match": etag }));
     assert.equal(response.status, 304);
     assert.equal(await response.text(), "");
-    assert.equal(response.headers.get("etag"), '"2-preparing-0-p00"');
+    assert.equal(response.headers.get("etag"), etag);
   });
 
   it("refusals are byte-identical: no cookie, malformed cookie, revoked or expired session", async () => {
