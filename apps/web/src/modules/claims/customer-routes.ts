@@ -6,7 +6,7 @@
  * Module:   claims
  * Serves:   FR-08, FR-09, FR-12, FR-13, AT-03, AT-04 · ADR-0006 (identical failures, no listing, signed
  *           revocable session in a cookie), ADR-0007 §1 (ETag/304) · slice 03 item 4, slice 06a item 3 (push state),
- *           slice 06b item 6 (branch cookie for the Home Screen app)
+ *           slice 06b item 6 (branch cookie: manifest link and way back to the number page)
  * Protects: every answer is `Cache-Control: no-store`; refusals are byte-identical; cookies are
  *           HttpOnly and SameSite=Lax; state-changing routes refuse cross-site requests.
  */
@@ -24,7 +24,7 @@ import {
   unauthorized,
   type JsonBody,
 } from "./customer-http";
-import { BRANCH_COOKIE, branchManifestPath } from "./install-manifest";
+import { BRANCH_COOKIE, branchEntryPath } from "./install-manifest";
 import { readOrderWithPush } from "./order-with-push";
 import type { PushService, PushState } from "./push-service";
 import { CUSTOMER_SETTINGS, type CustomerSettings } from "./settings";
@@ -40,11 +40,10 @@ const CLAIM_BODY_MAX_BYTES = 1_024;
 const MS_PER_SECOND = 1_000;
 
 /** The parts of the push service these routes use. */
-type RoutePushService = Pick<PushService, "state" | "isConfigured">;
+type RoutePushService = Pick<PushService, "state">;
 
 /** Used when no push service is wired in (tests of the claim routes). */
 const PUSH_OFF: RoutePushService = {
-  isConfigured: () => false,
   state: async (): Promise<PushState> => ({ configured: false, subscribed: false }),
 };
 
@@ -86,10 +85,11 @@ export function createCustomerRoutes(
 ): CustomerRoutes {
   const sessionCookieMaxAge = settings.sessionTtlMs / MS_PER_SECOND;
 
-  /** ADR-0007 §6: remember the branch so /order can link its manifest; only while notifications can be sent. */
+  /** FR-13, ADR-0007 §6: remember the branch, so /order can lead back to its number page and link its manifest. */
   function branchCookies(request: Request, branchId: unknown): string[] {
-    if (typeof branchId !== "string" || branchManifestPath(branchId) === null || !getPushService().isConfigured()) return [];
-    return [serializeCookie(BRANCH_COOKIE, branchId, { maxAgeSeconds: sessionCookieMaxAge, secure: isSecureRequest(request) })];
+    if (typeof branchId !== "string" || branchEntryPath(branchId) === null) return [];
+    const maxAgeSeconds = settings.deviceCookieMaxAgeMs / MS_PER_SECOND; // longer than the session: see settings.ts
+    return [serializeCookie(BRANCH_COOKIE, branchId, { maxAgeSeconds, secure: isSecureRequest(request) })];
   }
 
   function claimResponse(request: Request, answer: ClaimAnswer, newDeviceCookie: string | null, branchId: unknown): Response {
@@ -133,7 +133,7 @@ export function createCustomerRoutes(
 
     order: guarded("order", async (request) => {
       const token = readCookie(request, SESSION_COOKIE);
-      // FR-12: the body also says whether this server sends notifications and whether this phone gets them (slice 06a).
+      // FR-12: the body also says whether this server sends notifications and which phones follow (FR-09).
       const result = await readOrderWithPush(getService(), getPushService(), token);
       if (result === null) return unauthorized(request);
       const { body, etag } = result;

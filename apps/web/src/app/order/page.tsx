@@ -5,7 +5,8 @@
  * Module:   app routes (apps/web/src/app/order)
  * Serves:   FR-13 (status page), FR-12 (in-page READY alert: the tab title names the order), FR-09 (devices
  *           panel), AT-04, AT-08 (open-page half), FR-18 · ADR-0006, ADR-0007 · slice 03 item 4,
- *           slice 06b item 6 (push state on the first paint, manifest link for the Home Screen app)
+ *           slice 06b item 6 (push state on the first paint, manifest link for the Home Screen app,
+ *           way back to the branch's number page)
  * Thin page: the order comes from the claims module; the client component polls /api/customer/order.
  */
 import type { Metadata } from "next";
@@ -16,6 +17,7 @@ import {
   NoOrder,
   OrderStatus,
   SESSION_COOKIE,
+  branchEntryPath,
   branchManifestPath,
   documentTitle,
   isPushConfigured,
@@ -37,9 +39,12 @@ const loadOrder = cache(async () => {
   }
 });
 
+/** The branch this browser last claimed at (untrusted: the claims module checks it). */
+const readBranchCookie = async () => (await cookies()).get(BRANCH_COOKIE)?.value;
+
 /** ADR-0007 §6: the manifest of the branch this browser claimed at, so "Add to Home Screen" here opens that branch. */
 async function manifestLink(): Promise<Pick<Metadata, "manifest">> {
-  const path = isPushConfigured() ? branchManifestPath((await cookies()).get(BRANCH_COOKIE)?.value) : null;
+  const path = isPushConfigured() ? branchManifestPath(await readBranchCookie()) : null;
   return path === null ? {} : { manifest: path };
 }
 
@@ -54,7 +59,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function OrderPage() {
-  const [order, locale] = await Promise.all([loadOrder(), getRequestLocale()]);
+  const [order, locale, branchId] = await Promise.all([loadOrder(), getRequestLocale(), readBranchCookie()]);
+  const entryPath = branchEntryPath(branchId);
   if (order === "unavailable") {
     return (
       <main className="mx-auto w-full max-w-md p-4 text-start">
@@ -62,6 +68,6 @@ export default async function OrderPage() {
       </main>
     );
   }
-  if (order === null) return <NoOrder locale={locale} />;
-  return <OrderStatus locale={locale} initial={order.body} initialEtag={order.etag} />;
+  if (order === null) return <NoOrder locale={locale} entryPath={entryPath} />;
+  return <OrderStatus locale={locale} initial={order.body} initialEtag={order.etag} entryPath={entryPath} />;
 }

@@ -92,11 +92,10 @@ test.describe("FR-13 status page", () => {
     await expect(page.getByTestId("order-number")).toHaveText(ticket);
     await expect(page.getByTestId("status-card")).toContainText(en["customer.status.new"]);
     await expect(page.getByTestId("keep-open")).toHaveText(en["customer.order.keepOpen"]);
-    // Slice 06b: without push on the server there is no install card, no notification area, no manifest and no branch cookie.
+    // Slice 06b: without push on the server there is no install card, no notification area, no manifest and no worker.
     await expect(page.getByTestId("install-prompt")).toHaveCount(0);
     await expect(page.getByTestId("notification-area")).toHaveCount(0);
     await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
-    expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain("bager_branch");
     expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
     expect((await page.request.get(`${ENTRY_URL}/manifest.webmanifest`)).status()).toBe(404);
     await expect(page).toHaveTitle(formatMessage("en", "customer.order.title", { number: ticket }));
@@ -133,7 +132,58 @@ test.describe("FR-13 status page", () => {
   });
 });
 
+test.describe("FR-13 the way back to this branch's number page", () => {
+  test("from the order page: a new number can be followed, without the browser's own buttons", async ({ page }) => {
+    const [firstTicket, secondTicket] = [freshTicket(), freshTicket()];
+    await claim(page, firstTicket);
+    const link = page.getByRole("link", { name: en["customer.order.enterAnother"] });
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${ENTRY_URL}$`));
+    await page.getByLabel(en["customer.entry.label"]).fill(secondTicket);
+    await page.getByRole("button", { name: en["customer.entry.submit"] }).click();
+    await expect(page.getByTestId("order-number")).toHaveText(secondTicket);
+  });
+
+  test("after 'Stop following', and still after a reload; in Arabic, right-to-left", async ({ browser }) => {
+    const phone = await newPhone(browser, "ar-JO");
+    await claim(phone, freshTicket(), "ar");
+    await phone.getByRole("button", { name: ar["customer.devices.leave"] }).click();
+    await expect(phone.getByRole("heading", { level: 1 })).toHaveText(ar["customer.devices.left"]);
+    // exact: in Arabic this label is the beginning of the order page's "enter another order number".
+    const link = phone.getByRole("link", { name: ar["customer.order.enterNumber"], exact: true });
+    await expect(link).toHaveAttribute("href", ENTRY_URL);
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await phone.reload();
+    await expect(phone.locator("html")).toHaveAttribute("dir", "rtl");
+    await link.click();
+    await expect(phone.getByLabel(ar["customer.entry.label"])).toBeVisible();
+    await phone.context().close();
+  });
+
+  test("a browser that never claimed gets no link (there is no branch to go back to)", async ({ page }) => {
+    await page.goto("/order");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("link")).toHaveCount(0);
+  });
+});
+
 test.describe("FR-09 / AT-04 devices panel", () => {
+  test("a phone that joins or leaves shows up on the open page by polling, without a reload", async ({ browser }) => {
+    const ticket = freshTicket();
+    const first = await newPhone(browser);
+    const second = await newPhone(browser);
+    await claim(first, ticket);
+    const heading = first.getByRole("heading", { level: 2 });
+    await expect(heading).toHaveText(formatMessage("en", "customer.devices.heading", { count: 1 }));
+    await claim(second, ticket);
+    await expect(heading).toHaveText(formatMessage("en", "customer.devices.heading", { count: 2 }), { timeout: READY_WITHIN_MS });
+    await second.getByRole("button", { name: en["customer.devices.leave"] }).click();
+    await expect(heading).toHaveText(formatMessage("en", "customer.devices.heading", { count: 1 }), { timeout: READY_WITHIN_MS });
+    await first.context().close();
+    await second.context().close();
+  });
+
   test("a second phone joins; the first removes it; the removed phone's page says so", async ({ browser }) => {
     const ticket = freshTicket();
     const first = await newPhone(browser);

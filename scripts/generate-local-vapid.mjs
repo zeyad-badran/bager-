@@ -22,7 +22,8 @@ import { fileURLToPath } from "node:url";
 const URL_NAMES = ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"];
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "host.docker.internal", "kong"]);
 const DISPATCH_SECRET_BYTES = 32;
-const LOCAL_SUBJECT = "mailto:local-dev@example.invalid";
+/** Contact address for the push services. Apple answers 403 to an `.invalid` address; this one worked on a real iPhone. */
+export const LOCAL_SUBJECT = "mailto:web-push-spike@example.com";
 
 /** base64url without padding (RFC 7515 §2), the encoding the Push API and web-push use for keys. */
 function base64url(buffer) {

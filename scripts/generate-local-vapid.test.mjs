@@ -1,13 +1,14 @@
 /**
- * Tests for the local VAPID generator: key shape, hosted-target refusal and env-file merging.
+ * Tests for the local VAPID generator: key shape, contact address, hosted-target refusal and env-file merging.
  *
  * Module:   tooling (repo root)
  * Serves:   FR-12 · slice 06a item 5 · CLAUDE.md hard rule 2 (never a hosted target)
  */
 import assert from "node:assert/strict";
 import { createECDH } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, it } from "vitest";
-import { generateVapidKeys, hostedTargets, looksHosted, parseEnv, upsertEnv } from "./generate-local-vapid.mjs";
+import { LOCAL_SUBJECT, generateVapidKeys, hostedTargets, looksHosted, parseEnv, upsertEnv } from "./generate-local-vapid.mjs";
 
 describe("slice 06a item 5 generate-local-vapid", () => {
   it("makes a valid P-256 pair in the base64url shapes the Push API and the server expect", () => {
@@ -17,6 +18,12 @@ describe("slice 06a item 5 generate-local-vapid", () => {
     const ecdh = createECDH("prime256v1");
     ecdh.setPrivateKey(Buffer.from(privateKey, "base64url"));
     assert.equal(ecdh.getPublicKey().toString("base64url"), publicKey); // the two halves belong together
+  });
+
+  it("FR-12 uses the contact address Apple accepted; Apple answered 403 to an .invalid one (real iPhone, 2026-12)", () => {
+    assert.equal(LOCAL_SUBJECT, "mailto:web-push-spike@example.com");
+    const example = readFileSync(new URL("../supabase/functions/.env.example", import.meta.url), "utf8");
+    assert.doesNotMatch(example, /\.invalid\b/); // the template must not suggest one either
   });
 
   it("treats only loopback and local Docker hosts as local; anything else (or garbage) as hosted", () => {
