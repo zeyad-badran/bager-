@@ -48,6 +48,9 @@ purged. The owner can change the live interval without a migration:
    ```sh
    node scripts/generate-local-vapid.mjs
    ```
+   If `supabase/functions/.env` was made before 2026-12-26 it still holds a contact address that Apple refuses (403), and the
+   script does not change a `VAPID_SUBJECT` that is already there. Open the file and set
+   `VAPID_SUBJECT=mailto:web-push-spike@example.com`, then restart the function (step 3). The keys stay the same.
 3. Serve the function. No extra flag: `supabase/config.toml` already turns the gateway's JWT check off for this function
    (`[functions.dispatch-notifications] verify_jwt = false`), because the database calls it with the shared secret header,
    not a user JWT. The function checks the secret first and answers the same `401` to anything else; that body is the
@@ -149,7 +152,7 @@ endpoint appeared in none of the function, gateway, serve or database logs (chec
 
 For the product owner, on real phones, with the local stack on the laptop. About 45 minutes for all seven scenarios.
 Everything is free and needs no account. **Write only what you saw yourself**; leave a cell empty if you did not test it.
-The tables below are empty on purpose: nobody has run this section yet.
+The tables hold the owner's reports of 2026-12-25/26. An empty cell was not reported, so treat it as not tested.
 
 Phones allow notifications only on a secure (`https://`) page, so the customer page goes through a free Cloudflare
 "quick tunnel". The push itself goes to the real Google and Apple push services. No fake push service is used: skip section 3.
@@ -185,7 +188,8 @@ Good to know:
 - Use a **new order number** for each scenario. After about 10 claims in 10 minutes a phone is asked to wait: that is the
   claim limit working.
 - Before you start, turn off Silent mode, Focus and Do Not Disturb on the phones, and write down what they were.
-- To stop: Ctrl+C in each terminal, the tunnel first. Then `pnpm exec supabase stop`.
+- To stop everything: Ctrl+C in each terminal, the tunnel first. Then `pnpm exec supabase stop`. Ctrl+C in Terminal 1 alone does
+  **not** stop the sending (owner, 2026-12): the function's container keeps running. See scenario 5.
 
 If a notification does not arrive, this shows what happened to the last ones (no address or key is printed):
 ```sh
@@ -193,15 +197,15 @@ docker exec supabase_db_bager psql -U postgres -c "select o.ticket_number, d.sta
 ```
 `accepted` means that the push service took the message. It does not prove that the phone showed it: only your eyes do.
 No row at all means that the phone was not subscribed, or that the function or the database secrets are missing.
-If only Apple refuses (`last_http_status` 403), change `VAPID_SUBJECT` in `supabase/functions/.env` to
-`mailto:web-push-spike@example.com` (the value the spike used with Apple), restart Terminal 1 and try a new order.
+If only Apple refuses (`last_http_status` 403), `VAPID_SUBJECT` in `supabase/functions/.env` is an old one: see section 2, step 2.
 
 ### 4.2 Phones used
 
 | Phone | Model | System version | Browser and version | Silent / Focus / Do Not Disturb during the test | Date |
 |---|---|---|---|---|---|
-| Android | | | | | |
-| iPhone | | | | | |
+| iPhone | iPhone 16 Pro Max | | Home Screen app | | 2026-12-25/26 |
+| Android 1 | Galaxy A32 | | Chrome | | 2026-12-25/26 |
+| Android 2 | Galaxy A13 | | Chrome | Chrome notifications set to **Silent**; battery 15-16% | 2026-12-25/26 |
 
 ### 4.3 Scenarios
 
@@ -216,8 +220,10 @@ If only Apple refuses (`last_http_status` 403), change `VAPID_SUBJECT` in `supab
 
 | Case | Notification shown? | Seconds after Mark ready | How many | Text correct? | Tap opens the order page? | Notes |
 |---|---|---|---|---|---|---|
-| Page in the background | | | | | | |
-| Phone locked | | | | | | |
+| Galaxy A32, page in the background | yes | under 1 | | | yes | |
+| Galaxy A32, phone locked | yes | | | | | seen in the two-phone run (scenario 4) |
+| Galaxy A13, page in the background | **no** | | | | | The push service accepted it (201). Battery 15-16%, Chrome notifications set to Silent. **Cause not proven.** |
+| Galaxy A13, phone locked | | | | | | |
 
 **2. iPhone: Home Screen app first** (FR-12, ADR-0007 §4 and §6)
 1. Open the customer link in **Safari** and claim a new order. The page shows the install card, not the notify button.
@@ -230,9 +236,9 @@ If only Apple refuses (`last_http_status` 403), change `VAPID_SUBJECT` in `supab
 
 | Case | Install card shown in Safari? | App opens on the number page, no address bar? | Notification shown? | Seconds after Mark ready | Tap opens the order page? | Notes |
 |---|---|---|---|---|---|---|
-| Icon added from the order page, app in the background | | | | | | |
-| Icon added from the order page, phone locked | | | | | | |
-| Icon added from the first page | | | | | | |
+| Icon added from the order page, phone unlocked | | opened on the number page | yes | under 1 | | |
+| Icon added from the order page, phone locked | | opened on the number page | yes | under 1 | | |
+| Icon added from the first page | | | | | | not tested |
 
 **3. Say no** (AT-08): on one phone, claim a new order, tap the notify button and choose **Don't allow / Block**. Leave the page
 open and mark the order READY. To undo it afterwards: Android, the icon left of the address → Permissions → Reset;
@@ -240,33 +246,40 @@ iPhone, delete the icon and add it again.
 
 | Phone | Page says "You blocked notifications…"? | Page turned READY by itself? | Seconds | Any notification? (expected: none) | Notes |
 |---|---|---|---|---|---|
-| | | | | | |
+| Galaxy A32 | yes, while waiting | yes | | none | |
 
 **4. Two phones on one order** (FR-09, AT-04): claim the same new order on both phones, turn notifications on for both, mark
 READY.
 
 | Phone | Notification shown? | How many (expected: one each) | Seconds | Notes |
 |---|---|---|---|---|
-| Android | | | | |
-| iPhone | | | | |
+| Galaxy A32 | yes | | | phone locked |
+| Second phone (the report does not name it) | yes | | | |
 
-**5. Sending is down** (AT-07): claim a new order and turn notifications on. Stop the function (Ctrl+C in Terminal 1). Mark READY
-with the order page open. Then start the function again **within 5 minutes** (a notification older than 10 minutes is not sent)
-and put the page in the background.
+With only one of the two phones subscribed, only that one received the notification.
+
+**5. Sending is down** (AT-07): claim a new order and turn notifications on. Stop the sending from another terminal (Ctrl+C in
+Terminal 1 is not enough):
+```sh
+docker stop supabase_edge_runtime_bager
+```
+Mark READY with the order page open. Then put the page in the background and start the function again **within 5 minutes** (a
+notification older than 10 minutes is not sent): in Terminal 1, press Ctrl+C if the command is still running, then run section 2,
+step 3 again.
 
 | Phone | Page turned READY while the function was stopped? | Notification after the restart? | Seconds after the restart | How many (expected: one) | Notes |
 |---|---|---|---|---|---|
-| | | | | | |
+| (not named in the report) | yes | yes | not measured | one | |
 
 **6. Remove a phone** (FR-09): claim a new order on both phones, notifications on for both. On the first phone, remove the
 **other phone** in the list. Mark READY.
 
 | Phone | Notification shown? | Page | Notes |
 |---|---|---|---|
-| First phone (kept; expected: one) | | | |
-| Removed phone (expected: none) | | | |
+| First phone (kept; expected: one) | as expected | | |
+| Removed phone (expected: none) | as expected | | |
 
-Also: with a new order, turn notifications on, tap **Turn off notifications**, mark READY. Notification shown (expected: none)? ______
+Also: with a new order, turn notifications on, tap **Turn off notifications**, mark READY. Notification shown (expected: none)? As expected.
 
 **7. Arabic** (FR-18): set each phone's language to Arabic, claim a new order, turn notifications on, mark READY.
 
@@ -275,12 +288,24 @@ Also: with a new order, turn notifications on, tap **Turn off notifications**, m
 | Android | | | | |
 | iPhone | | | | |
 
-### 4.4 What automated checks cover, and what they cannot
+Owner's report, phones not named: it works. No wording changes were given.
+
+### 4.4 Found in this run
+
+| Finding | What was done (branch `fix/slice-06b-phone-test-findings`) | Checked again on a phone? |
+|---|---|---|
+| Apple refused (403) the contact address in the local test keys | the key script now writes `mailto:web-push-spike@example.com`, which worked; old files: section 2, step 2 | |
+| The first phone did not see a second one join while its page stayed open (FR-09) | the list now arrives with each status check, about every 5 seconds | |
+| No way back to the number page from the order page or after "Stop following"; in the iPhone app the customer was stuck (FR-13) | a link to the branch's number page in both places | |
+| Ctrl+C on `supabase functions serve` did not stop the sending | scenario 5 now uses `docker stop` | |
+| Galaxy A13 showed nothing although the push service accepted the message | nothing changed: the cause is not proven. To narrow it down, repeat with a charged phone and Chrome notifications not Silent, one change at a time | |
+
+### 4.5 What automated checks cover, and what they cannot
 
 Checked in desktop Chromium (`apps/web/e2e/customer-notifications.spec.ts`, `service-worker.spec.ts`): every state of the
 notification area, no question before the tap, blocked and failed flows with READY by polling, two phones, turning off and
-leaving, Arabic, the install card with faked iPhone features, the manifest's content, and the real service worker given a
+leaving, a phone joining while the page stays open, the way back to the number page, Arabic, the install card with faked iPhone features, the manifest's content, and the real service worker given a
 push event by the browser's developer tools. The permission question and the push service were faked there.
 
-**Not verified by anyone yet:** everything in the tables above. That includes any real phone, any real push service, and
-whether an iPhone uses the manifest to open the Home Screen app on the branch page.
+**Still open:** every empty cell above; the icon added from the first page (iPhone); why the Galaxy A13 showed nothing; how long a
+notification takes after the function restarts; and the fixes in 4.4, which no phone has tested yet.
