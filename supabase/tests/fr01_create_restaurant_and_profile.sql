@@ -21,7 +21,8 @@ select tests.assert_equals('FR-03 a blank display name becomes empty (NULL)',
 select tests.assert_equals('FR-03 sign-up without metadata still works',
   (select count(*)::text from public.profiles where id = '00000000-0000-4000-8000-000000000103'), '1');
 
--- ---- Starting a restaurant -----------------------------------------------------------
+-- ---- Starting a restaurant (invited; refusals are in fr01_owner_invites.sql) -----------
+insert into private.restaurant_owner_invites (email) values ('fresh@example.test');
 select tests.login_as('00000000-0000-4000-8000-000000000100');  -- fresh user
 
 do $$
@@ -50,8 +51,6 @@ begin
 end;
 $$;
 
-select tests.assert_raises('FR-01 a blank restaurant name is rejected',
-  $$ select public.create_restaurant('   ') $$, '23514');
 select tests.assert_raises('FR-01 restaurants cannot be inserted directly (only through create_restaurant)',
   $$ insert into public.restaurants (name) values ('Direct Insert') $$, '42501');
 

@@ -70,8 +70,8 @@ Reset with `pnpm exec supabase db reset` whenever you like.
 - `token_refresh = 150`: session refreshes per 5 minutes per IP.
 - `token_verifications = 30`: OTP / magic-link verifications per 5 minutes per IP (not used by staff sign-in).
 - When the limit is hit the page shows "Too many sign-in attempts. Wait a few minutes and try again."
-- Note: `[auth] enable_signup = true` locally, so the Auth API itself accepts sign-ups. The app has no sign-up page,
-  and a signed-up account has no membership, so it sees "No access yet". The hosted settings are not in this repo.
+- Note: since slice 07a `[auth] enable_signup = false` and `minimum_password_length = 10` locally: the Auth API refuses sign-ups, and
+  the platform owner creates every account. The matching hosted settings: `docs/manual-test-onboarding.md` section 1.
 
 ## 5. What was verified, and what was not
 

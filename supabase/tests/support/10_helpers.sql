@@ -221,3 +221,22 @@ as $$
   select b.delivery_id, b.attempts, b.endpoint
     from public.claim_notification_batch(p_limit, 60, 6, 600) b
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Onboarding helper (slice 07a)
+-- ---------------------------------------------------------------------------
+
+-- The error a statement raises, as 'SQLSTATE message', or 'no error'. Used to prove that
+-- different refusals are IDENTICAL, not merely that each one fails (AT-11).
+create or replace function tests.error_of(p_sql text)
+returns text
+language plpgsql
+as $$
+begin
+  execute p_sql;
+  return 'no error';
+exception
+  when others then
+    return sqlstate || ' ' || sqlerrm;
+end;
+$$;

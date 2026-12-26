@@ -25,7 +25,6 @@ sandbox, webhooks, stable ids).
 - Restaurant onboarding checklist: staff check the customer's receipt against the order number before handing over (ADR-0006).
 - Monitoring and error reporting (FR-17), backups and a restore test, a written threat model.
 - Hosting decision (ADR-0003) and the background worker approach (ADR-0004).
-- Last-owner protection (`TODO(FR-03)`) and the staff invitation flow.
 - Real-phone testing of Web Push (spike) before promising any buzz or vibration behaviour.
 - Key management and rotation for any server secrets used by claims and sessions.
 
@@ -45,7 +44,8 @@ sandbox, webhooks, stable ids).
   Trigger: a staff-support need appears in the pilot.
 
 ## 5. Staff access (slices 04 and 05)
-- **Owner onboarding:** sign-up, creating the restaurant and branches (`create_restaurant` exists), staff invitations, role assignment, QR print. Until then staff users exist only in the local seed.
+- **Owner onboarding:** slice 07. The database half is 07a (invitation-only `create_restaurant`, `add_staff_member`, `list_staff`, last-owner protection); the screens and QR print are 07b.
+- **Public sign-up, invitations and password reset by email:** not planned (owner decision 2026-12-26: the platform owner creates every account).
 - **Staff board by Realtime** instead of polling, once measured (ADR-0007 §3).
 - **Audit of staff sign-ins** and an inactive-session timeout. Trigger: the Phase 8 security review.
 
