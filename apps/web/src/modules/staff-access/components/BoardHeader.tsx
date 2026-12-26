@@ -9,11 +9,21 @@
  */
 import Link from "next/link";
 import { formatMessage, translate, type Locale } from "../../shared";
+import { ACTION_LINK } from "../manage/components/styles";
+import { MANAGE_PATHS } from "../manage/manage-paths";
 import type { AccessibleBranch } from "../staff-context";
 import { STAFF_PATHS } from "../staff-route-rule";
 import { roleLabel } from "./BranchPicker";
 
-export function BoardHeader({ locale, branch, hasOtherBranches }: { locale: Locale; branch: AccessibleBranch; hasOtherBranches: boolean }) {
+interface BoardHeaderProps {
+  locale: Locale;
+  branch: AccessibleBranch;
+  hasOtherBranches: boolean;
+  /** Owner or manager: a person with one branch never sees the picker, so the management link is here too (slice 07b). */
+  canManage: boolean;
+}
+
+export function BoardHeader({ locale, branch, hasOtherBranches, canManage }: BoardHeaderProps) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-3" data-testid="board-header">
       <div className="flex flex-col gap-1">
@@ -23,14 +33,18 @@ export function BoardHeader({ locale, branch, hasOtherBranches }: { locale: Loca
           {formatMessage(locale, "staff.board.role", { role: branch.roles.map((role) => roleLabel(locale, role)).join(", ") })}
         </p>
       </div>
-      {hasOtherBranches ? (
-        <Link
-          href={STAFF_PATHS.home}
-          className="inline-flex min-h-11 items-center rounded-lg border-2 border-slate-300 bg-white px-4 font-semibold text-slate-800 hover:border-slate-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-        >
-          {translate(locale, "staff.board.changeBranch")}
-        </Link>
-      ) : null}
+      <div className="flex flex-wrap gap-3">
+        {canManage ? (
+          <Link href={MANAGE_PATHS.restaurant(branch.restaurantId)} className={ACTION_LINK}>
+            {translate(locale, "staff.manage.linkShort")}
+          </Link>
+        ) : null}
+        {hasOtherBranches ? (
+          <Link href={STAFF_PATHS.home} className={ACTION_LINK}>
+            {translate(locale, "staff.board.changeBranch")}
+          </Link>
+        ) : null}
+      </div>
     </header>
   );
 }

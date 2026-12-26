@@ -3,11 +3,15 @@
  *
  * Module:   staff-access
  * Serves:   FR-03 (sign-out), FR-18 · slice 04 items 1 and 4 · WCAG 2.2 AA (landmarks, 44 px targets, focus)
- *           · FR-11 slice 05 (the board uses the wide layout: three columns on a laptop)
+ *           · FR-11 slice 05 (the board uses the wide layout: three columns on a laptop) · slice 07b item 4 (link to change
+ *           the password); the frame is not printed (the branch QR sheet, FR-07)
  */
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatMessage, translate, type Locale } from "../../shared";
 import { signOutAction } from "../actions";
+import { ACTION_LINK } from "../manage/components/styles";
+import { MANAGE_PATHS } from "../manage/manage-paths";
 
 /** Page widths: text pages stay readable; the board uses the screen. */
 const WIDTHS = { default: "max-w-4xl", wide: "max-w-7xl" } as const;
@@ -25,14 +29,17 @@ export function StaffShell({
 }) {
   const maxWidth = WIDTHS[width];
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-slate-50 text-slate-900 print:min-h-0 print:bg-white">
+      <header className="border-b border-slate-200 bg-white print:hidden">
         <div className={`mx-auto flex w-full ${maxWidth} flex-wrap items-center justify-between gap-3 px-4 py-3`}>
           <p className="text-base font-bold tracking-tight">{translate(locale, "app.name")}</p>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <p className="text-slate-600" data-testid="signed-in-as">
               {formatMessage(locale, "staff.signedInAs", { name: displayName })}
             </p>
+            <Link href={MANAGE_PATHS.password} className={ACTION_LINK}>
+              {translate(locale, "staff.password.title")}
+            </Link>
             <form action={signOutAction}>
               <button
                 type="submit"
@@ -44,7 +51,7 @@ export function StaffShell({
           </div>
         </div>
       </header>
-      <main className={`mx-auto flex w-full ${maxWidth} flex-col gap-6 px-4 py-6 text-start`}>{children}</main>
+      <main className={`mx-auto flex w-full ${maxWidth} flex-col gap-6 px-4 py-6 text-start print:max-w-none print:p-0`}>{children}</main>
     </div>
   );
 }

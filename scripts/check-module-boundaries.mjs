@@ -21,7 +21,8 @@
  *                the customer pages and routes) never imports the staff-access module.
  *   5. STAFF-WRITE  Staff code (the staff-access module, app/staff, app/api/staff) never writes a table directly
  *                (`.from(...).insert/update/upsert/delete`): order writes go through create_manual_order() and
- *                transition_order() only (slice 05 item 1, FR-10, AT-09).
+ *                transition_order() only (slice 05 item 1, FR-10, AT-09). One exception (slice 07b): the management
+ *                repository may write `branches` and `memberships`, whose RLS policies were made for that.
  *
  * The logic lives in `findViolations` so it can be unit-tested (see the .test.mjs next to this
  * file); running the script directly prints the violations and exits 1 if there are any.
@@ -176,14 +177,19 @@ function checkUserClient(file, source, srcRoot, modulesRoot) {
 /** Staff code, relative to apps/web/src (slice 05). */
 const STAFF_PATHS = [path.join("modules", STAFF_MODULE), path.join("app", "staff"), path.join("app", "api", "staff")];
 /** A direct table write in a supabase-js chain, e.g. `client.from("orders").update(...)` (newlines allowed). */
-const TABLE_WRITE = /\.from\(\s*(["'`])[^"'`]+\1\s*\)\s*\.\s*(insert|update|upsert|delete)\s*\(/;
+const TABLE_WRITE = /\.from\(\s*(["'`])([^"'`]+)\1\s*\)\s*\.\s*(insert|update|upsert|delete)\s*\(/g;
+/** The one staff file with direct writes, and its only tables (FR-02, FR-03: policies of migration 20261120100500). */
+const MANAGE_REPOSITORY_FILE = path.join("modules", STAFF_MODULE, "manage", "manage-repository.ts");
+const MANAGE_REPOSITORY_TABLES = new Set(["branches", "memberships"]);
 
 function checkStaffWrites(file, source, srcRoot) {
   const relative = path.relative(srcRoot, file);
   const isStaffCode = STAFF_PATHS.some((p) => relative === p || relative.startsWith(p + path.sep));
-  const write = isStaffCode ? TABLE_WRITE.exec(stripComments(source)) : null;
-  if (!write) return [];
-  return [{ file, rule: "STAFF-WRITE", message: `writes a table directly (.${write[2]}); use create_manual_order() or transition_order()` }];
+  if (!isStaffCode) return [];
+  const isAllowed = (table) => relative === MANAGE_REPOSITORY_FILE && MANAGE_REPOSITORY_TABLES.has(table);
+  return [...stripComments(source).matchAll(TABLE_WRITE)]
+    .filter(([, , table]) => !isAllowed(table))
+    .map(([, , table, verb]) => ({ file, rule: "STAFF-WRITE", message: `writes ${table} directly (.${verb}); use the database functions (slice 05, slice 07b)` }));
 }
 
 function checkHeader(file, source) {
@@ -232,7 +238,7 @@ function main() {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const violations = findViolations(repoRoot);
   if (violations.length === 0) {
-    console.log("Module boundaries, file headers, service-key and user-client confinement, no direct staff writes: OK");
+    console.log("Module boundaries, file headers, service-key and user-client confinement, no unlisted direct staff writes: OK");
     return;
   }
   for (const v of violations) {

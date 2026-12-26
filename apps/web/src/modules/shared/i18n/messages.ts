@@ -12,6 +12,7 @@
  * customer sees them.
  */
 import { DEFAULT_LOCALE, type Locale } from "./locales";
+import { manageAr, manageEn } from "./messages-manage";
 
 const en = {
   "app.name": "Digital Pager",
@@ -160,7 +161,8 @@ const en = {
   "staff.board.error.notAllowed": "Your account can't change this order, or it no longer exists.",
   "staff.board.error.failed": "That didn't go through. Check the connection and try again.",
   "staff.noAccess.title": "No access yet",
-  "staff.noAccess.body": "Your account is not linked to any restaurant. Ask the restaurant owner for access.",
+  "staff.noAccess.body":
+    "Your account ({account}) is not linked to a restaurant yet. If you work at a restaurant, ask its owner to add this account. To open a new restaurant here, ask the person who created your account for an invitation.",
   "staff.notFound.title": "Branch not found",
   "staff.notFound.body": "This branch does not exist or is not available to you.",
   "staff.notFound.back": "Back to your branches",
@@ -169,6 +171,7 @@ const en = {
   "staff.role.cashier": "Cashier",
   "staff.role.kitchen": "Kitchen",
   "staff.role.auditor": "Auditor",
+  ...manageEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -315,7 +318,8 @@ const ar: Record<MessageKey, string> = {
   "staff.board.error.notAllowed": "لا يستطيع حسابك تغيير هذا الطلب، أو أنه لم يعد موجودًا.",
   "staff.board.error.failed": "لم يتم ذلك. تحقق من الاتصال وحاول مجددًا.",
   "staff.noAccess.title": "لا توجد صلاحية بعد",
-  "staff.noAccess.body": "حسابك غير مرتبط بأي مطعم. اطلب صلاحية الدخول من مالك المطعم.",
+  "staff.noAccess.body":
+    "حسابك ({account}) غير مرتبط بأي مطعم بعد. إن كنت تعمل في مطعم، فاطلب من مالكه إضافة هذا الحساب. ولفتح مطعم جديد هنا، اطلب دعوة ممن أنشأ حسابك.",
   "staff.notFound.title": "الفرع غير موجود",
   "staff.notFound.body": "هذا الفرع غير موجود أو غير متاح لك.",
   "staff.notFound.back": "العودة إلى فروعك",
@@ -324,6 +328,7 @@ const ar: Record<MessageKey, string> = {
   "staff.role.cashier": "الكاشير",
   "staff.role.kitchen": "المطبخ",
   "staff.role.auditor": "المدقّق",
+  ...manageAr,
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { en, ar };

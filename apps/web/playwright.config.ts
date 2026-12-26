@@ -6,6 +6,7 @@
  *           · slice 03 item 6 (customer pages: FR-07, FR-09, FR-12, FR-13, AT-03, AT-04, AT-08)
  *           · slice 04 Acceptance (staff sign-in: FR-02, FR-03, AT-11, FR-18) · slice 05 (queue board: FR-11, AT-06, AT-11)
  *           · slice 06b item 7 (notification area: FR-12, AT-08, on a second server with push configured)
+ *           · slice 07b (restaurant setup, branches, staff, password, printed QR: FR-01, FR-02, FR-03, FR-07)
  *
  * Runs against a production build (`next build` + `next start`) so the test sees what users would
  * get, not the dev server. Chromium only: Web Push on real
@@ -70,7 +71,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: SERVER_START_TIMEOUT_MS,
       // Set, but empty: a developer's own .env.local cannot turn push on for this server.
-      env: { ...CLAIM_ENV, VAPID_PUBLIC_KEY: "" },
+      env: { ...CLAIM_ENV, VAPID_PUBLIC_KEY: "", PUBLIC_BASE_URL: BASE_URL },
     },
     {
       // Starts after the build above: Playwright starts these servers one after the other.
@@ -78,7 +79,8 @@ export default defineConfig({
       url: `http://127.0.0.1:${FAKE.pushAppPort}`,
       reuseExistingServer: !process.env.CI,
       timeout: SERVER_START_TIMEOUT_MS,
-      env: { ...CLAIM_ENV, VAPID_PUBLIC_KEY: THROWAWAY_VAPID_PUBLIC_KEY },
+      // Empty PUBLIC_BASE_URL: this server also proves that the QR page then prints nothing (slice 07b).
+      env: { ...CLAIM_ENV, VAPID_PUBLIC_KEY: THROWAWAY_VAPID_PUBLIC_KEY, PUBLIC_BASE_URL: "" },
     },
   ],
 });

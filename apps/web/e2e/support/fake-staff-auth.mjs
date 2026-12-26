@@ -8,6 +8,7 @@
  *           · FR-11 slice 05 (board reads; POST /__test__/orders lets a test add an order and watch the board poll it in)
  *           · FR-06, FR-10, AT-09 slice 05b (stand-ins for create_manual_order() and transition_order() with the same
  *           checks and SQLSTATEs: 42501, PT422, 23514, PT409; the real functions are proved by supabase/tests)
+ *           · FR-01, FR-02, FR-03 slice 07b (setup, branches, staff, password: fake-onboarding.mjs)
  * Protects: TEST ONLY, never imported by product code; the app reaches it because playwright.config.ts points
  *           NEXT_PUBLIC_SUPABASE_URL at it. The real RLS is proved by supabase/tests/fr02_staff_context_rls.sql and
  *           real Auth by the manual test; this fake models only what the pages need.
@@ -18,6 +19,10 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import DATA from "./fake-staff-data.json" with { type: "json" };
+import { createOnboardingFake } from "./fake-onboarding.mjs";
+
+/** Restaurant setup, branches, staff and passwords (slice 07b). */
+const onboarding = createOnboardingFake(DATA);
 
 const TOKEN_LIFETIME_SECONDS = 3600;
 /** access token -> user id; refresh token -> user id. Signed-out tokens are deleted. */
@@ -152,6 +157,7 @@ function callFunction(name, args, user) {
     });
     return { status: 200, body: order };
   }
+  if (Object.hasOwn(onboarding.functions, name)) return onboarding.functions[name](args, user);
   return fail(404, "PGRST202", "function not found");
 }
 
@@ -186,7 +192,7 @@ const server = createServer(async (request, response) => {
     if (url.searchParams.get("grant_type") === "password") {
       const user = DATA.users.find((u) => u.email === body.email);
       // Unknown email and wrong password give the SAME answer, like Supabase Auth.
-      if (!user || body.password !== DATA.password) return send(response, 400, INVALID);
+      if (!user || body.password !== onboarding.passwordOf(user)) return send(response, 400, INVALID);
       return send(response, 200, issueSession(user));
     }
     if (url.searchParams.get("grant_type") === "refresh_token") {
@@ -201,6 +207,13 @@ const server = createServer(async (request, response) => {
   if (request.method === "GET" && path === "/auth/v1/user") {
     const user = bearerUser(request);
     return user ? send(response, 200, authUser(user)) : send(response, 403, { code: "session_not_found", error_code: "session_not_found", msg: "Session not found" });
+  }
+
+  if (request.method === "PUT" && path === "/auth/v1/user") {
+    const user = bearerUser(request);
+    if (!user) return send(response, 403, { code: "session_not_found", error_code: "session_not_found", msg: "Session not found" });
+    const refusal = onboarding.changePassword(user, (await readJson(request)).password);
+    return refusal ? send(response, refusal.status, refusal.body) : send(response, 200, authUser(user));
   }
 
   if (request.method === "POST" && path === "/auth/v1/logout") {
@@ -220,6 +233,14 @@ const server = createServer(async (request, response) => {
     return send(response, 201, row);
   }
 
+  // TEST ONLY: undo every onboarding change; and the names the customer fake needs for a branch made in a test.
+  if (request.method === "POST" && path === "/__test__/reset-onboarding") {
+    onboarding.reset();
+    return send(response, 200, "ok");
+  }
+  const identityOf = /^\/__test__\/branch-identity\/([0-9a-f-]+)$/.exec(path)?.[1];
+  if (request.method === "GET" && identityOf) return send(response, 200, onboarding.branchIdentity(identityOf));
+
   const fn = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(path)?.[1];
   if (request.method === "POST" && fn) {
     const result = callFunction(fn, await readJson(request), bearerUser(request));
@@ -231,6 +252,10 @@ const server = createServer(async (request, response) => {
     const rows = visibleRows(table, bearerUser(request));
     if (rows === null) return send(response, 404, { code: "PGRST205", message: "not found" });
     return send(response, 200, query(rows, url.searchParams));
+  }
+  if (["POST", "PATCH", "DELETE"].includes(request.method) && table) {
+    const result = onboarding.writeTable(request.method, table, await readJson(request), url.searchParams, bearerUser(request));
+    return send(response, result.status, result.body);
   }
   send(response, 404, { code: "not_found", msg: "not found" });
 });

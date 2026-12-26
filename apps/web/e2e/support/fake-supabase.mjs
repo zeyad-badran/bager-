@@ -14,7 +14,8 @@
  *   GET  /health             200 "ok" (Playwright waits for it).
  *   POST /__control/status   {"ticket":"42","status":"ready"}: staff changes an order (test helper).
  *   POST /__control/push     {"ticket":"42"}: the languages of the live push subscriptions of an order (test helper).
- * Data (fake-data.json): one active branch; every other id (inactive, unknown) has no identity. On the active branch every
+ * Data (fake-data.json): one active branch; every other id (inactive, unknown) has no identity, unless a staff test created
+ * that branch in the staff fake (its number page then opens; claiming there still fails). On the active branch every
  * ticket of digits is a NEW order, created on first claim, EXCEPT "0" which does not exist. Each test uses its own
  * ticket number, so tests running in parallel never share an order.
  */
@@ -22,6 +23,7 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 // Shared with the specs (they import the JSON, never this file, which starts a server).
 import DATA from "./fake-data.json" with { type: "json" };
+import STAFF from "./fake-staff-data.json" with { type: "json" };
 
 const ACTIVE_BRANCH_ID = DATA.activeBranchId;
 const MISSING_TICKET = DATA.missingTicket;
@@ -38,6 +40,12 @@ function branchIdentity(branchId) {
   return [{ restaurant_name: DATA.restaurantName, branch_name: DATA.branchName, time_zone: "Asia/Amman", locale: "en" }];
 }
 
+/** Any other branch may be one a staff test just created: ask the staff fake (slice 07b: the QR link opens its page). */
+async function staffBranchIdentity(branchId) {
+  const answer = await fetch(`http://127.0.0.1:${STAFF.port}/__test__/branch-identity/${branchId}`);
+  return answer.ok ? answer.json() : [];
+}
+
 function liveSession(tokenHash) {
   const session = sessions.get(tokenHash);
   return session && !session.revoked ? session : null;
@@ -48,7 +56,7 @@ function orderSessions(ticket) {
 }
 
 const functions = {
-  get_branch_identity: ({ p_branch_id }) => branchIdentity(p_branch_id),
+  get_branch_identity: ({ p_branch_id }) => (p_branch_id === ACTIVE_BRANCH_ID ? branchIdentity(p_branch_id) : staffBranchIdentity(p_branch_id)),
 
   claim_order: ({ p_branch_id, p_ticket_number, p_token_hash, p_device_hash, p_device_cap, p_previous_token_hash }) => {
     const ticket = String(p_ticket_number ?? "").trim();
@@ -178,7 +186,7 @@ const server = createServer(async (request, response) => {
     }
     const match = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(url.pathname);
     if (request.method === "POST" && match && functions[match[1]]) {
-      return send(response, 200, functions[match[1]](await readJson(request)));
+      return send(response, 200, await functions[match[1]](await readJson(request)));
     }
     send(response, 404, { code: "PGRST202", message: "not found" });
   } catch {

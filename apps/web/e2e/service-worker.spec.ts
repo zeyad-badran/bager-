@@ -27,6 +27,8 @@ async function deliverPush(context: BrowserContext, page: Page, data: string): P
     });
   });
   await devtools.send("ServiceWorker.enable");
+  // A registration exists before its worker is active, and Chromium drops a push that arrives in between.
+  await page.evaluate(async () => void (await navigator.serviceWorker.ready));
   await devtools.send("ServiceWorker.deliverPushMessage", { origin: ORIGIN, registrationId: await registrationId, data });
   await devtools.detach();
 }

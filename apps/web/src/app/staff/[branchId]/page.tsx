@@ -9,7 +9,7 @@
  */
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { BoardHeader, QueueBoard, STAFF_PATHS, StaffShell, boardAccess, findAccessibleBranch, getBoardService, getStaffContext } from "@/modules/staff-access";
+import { BoardHeader, QueueBoard, STAFF_PATHS, StaffShell, boardAccess, findAccessibleBranch, getBoardService, getStaffContext, manageAccess } from "@/modules/staff-access";
 import { translate } from "@/modules/shared";
 import { getRequestLocale } from "@/lib/request-locale";
 
@@ -32,7 +32,7 @@ export default async function StaffBranchPage({ params }: Props) {
 
   return (
     <StaffShell locale={locale} displayName={context.displayName} width="wide">
-      <BoardHeader locale={locale} branch={branch} hasOtherBranches={context.branches.length > 1} />
+      <BoardHeader locale={locale} branch={branch} hasOtherBranches={context.branches.length > 1} canManage={manageAccess(context, branch.restaurantId) !== null} />
       <QueueBoard
         locale={locale}
         branchId={branch.id}

@@ -33,14 +33,14 @@ is never pushed to staging or production. Those environments get no seeded users
 
 | Email | Role | Should see after sign-in |
 |---|---|---|
-| `alpha.owner@example.test` | owner, all of Alpha Burgers | Branch picker with **Alpha Airport** and **Alpha Downtown** (role Owner). No Beta branch. |
-| `alpha.manager@example.test` | manager, all of Alpha Burgers | Same picker, role Manager. |
+| `alpha.owner@example.test` | owner, all of Alpha Burgers | Branch picker with **Alpha Airport** and **Alpha Downtown** (role Owner). No Beta branch. Since slice 07b also "Manage Alpha Burgers" (see `docs/manual-test-onboarding.md`). |
+| `alpha.manager@example.test` | manager, all of Alpha Burgers | Same picker, role Manager, with "Manage Alpha Burgers". |
 | `alpha.auditor@example.test` | auditor, all of Alpha Burgers | Same picker, role Auditor (a read-only board comes later). |
 | `alpha.cashier@example.test` | cashier, Alpha Downtown only | No picker: straight to **Alpha Downtown** ("Signed in as Alpha Cashier at Alpha Downtown (Alpha Burgers), role: Cashier."). |
 | `alpha.kitchen@example.test` | kitchen, Alpha Downtown only | Straight to Alpha Downtown, **in Arabic and right-to-left even in an English browser**: this user has a saved preferred locale (Arabic). |
 | `beta.owner@example.test` (and `beta.manager`, `beta.auditor`) | all of Beta Cafe | Picker with Beta Mall and Beta Old Town. No Alpha branch. |
 | `beta.cashier@example.test`, `beta.kitchen@example.test` | Beta Mall only | Straight to Beta Mall. |
-| `stranger@example.test` | no membership | "No access yet" page, nothing else. |
+| `stranger@example.test` | no membership | "No access yet" page with the account's email. No form, because this email is not invited. |
 
 ## 3. Steps
 
