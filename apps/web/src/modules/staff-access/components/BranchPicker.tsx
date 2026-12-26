@@ -9,7 +9,9 @@
  */
 import Link from "next/link";
 import type { StaffRole } from "../../identity";
-import { translate, type Locale, type MessageKey } from "../../shared";
+import { formatMessage, translate, type Locale, type MessageKey } from "../../shared";
+import { ACTION_LINK } from "../manage/components/styles";
+import { MANAGE_PATHS } from "../manage/manage-paths";
 import type { AccessibleBranch } from "../staff-context";
 
 const ROLE_KEYS: Readonly<Record<StaffRole, MessageKey>> = {
@@ -25,7 +27,14 @@ export function roleLabel(locale: Locale, role: StaffRole): string {
   return translate(locale, ROLE_KEYS[role]);
 }
 
-export function BranchPicker({ locale, branches }: { locale: Locale; branches: readonly AccessibleBranch[] }) {
+interface BranchPickerProps {
+  locale: Locale;
+  branches: readonly AccessibleBranch[];
+  /** Restaurants this person may manage (owner or manager): one link each (slice 07b). */
+  manageable: readonly { readonly id: string; readonly name: string }[];
+}
+
+export function BranchPicker({ locale, branches, manageable }: BranchPickerProps) {
   return (
     <section aria-labelledby="branch-picker-title" className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
@@ -60,6 +69,17 @@ export function BranchPicker({ locale, branches }: { locale: Locale; branches: r
           </li>
         ))}
       </ul>
+      {manageable.length > 0 ? (
+        <ul className="flex flex-wrap gap-3" data-testid="manage-links">
+          {manageable.map(({ id, name }) => (
+            <li key={id}>
+              <Link href={MANAGE_PATHS.restaurant(id)} className={ACTION_LINK}>
+                {formatMessage(locale, "staff.manage.link", { restaurant: name })}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

@@ -44,7 +44,7 @@ sandbox, webhooks, stable ids).
   Trigger: a staff-support need appears in the pilot.
 
 ## 5. Staff access (slices 04 and 05)
-- **Owner onboarding:** slice 07. The database half is 07a (invitation-only `create_restaurant`, `add_staff_member`, `list_staff`, last-owner protection); the screens and QR print are 07b.
+- **Owner onboarding:** slice 07. The database half is 07a (invitation-only `create_restaurant`, `add_staff_member`, `list_staff`, last-owner protection); 07b adds the screens, the QR print and "change my password". Not included: renaming a restaurant in the app, and a second restaurant for one account.
 - **Public sign-up, invitations and password reset by email:** not planned (owner decision 2026-12-26: the platform owner creates every account).
 - **Staff board by Realtime** instead of polling, once measured (ADR-0007 §3).
 - **Audit of staff sign-ins** and an inactive-session timeout. Trigger: the Phase 8 security review.

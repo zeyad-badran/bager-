@@ -1,6 +1,9 @@
 {
   "port": 3198,
   "password": "local-dev-only",
+  "invitedEmails": [
+    "new.owner@example.test"
+  ],
   "users": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
@@ -54,6 +57,42 @@
       "id": "00000000-0000-4000-8000-000000000023",
       "email": "gamma.auditor@example.test",
       "displayName": "Gamma Auditor",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "email": "alpha.manager@example.test",
+      "displayName": "Alpha Manager",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "email": "alpha.branch.manager@example.test",
+      "displayName": "Alpha Branch Manager",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000031",
+      "email": "new.owner@example.test",
+      "displayName": "New Owner",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000032",
+      "email": "new.cashier@example.test",
+      "displayName": "New Cashier",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000033",
+      "email": "new.partner@example.test",
+      "displayName": "New Partner",
+      "preferredLocale": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000034",
+      "email": "password.tester@example.test",
+      "displayName": "Password Tester",
       "preferredLocale": null
     }
   ],
@@ -163,6 +202,18 @@
       "restaurant_id": "10000000-0000-4000-8000-000000000003",
       "branch_id": null,
       "role": "auditor"
+    },
+    {
+      "user_id": "00000000-0000-4000-8000-000000000002",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": null,
+      "role": "manager"
+    },
+    {
+      "user_id": "00000000-0000-4000-8000-000000000006",
+      "restaurant_id": "10000000-0000-4000-8000-000000000001",
+      "branch_id": "20000000-0000-4000-8000-000000000001",
+      "role": "manager"
     }
   ],
   "orders": [

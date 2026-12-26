@@ -250,6 +250,21 @@ describe("staff code writes no table directly (slice 05, rule STAFF-WRITE)", () 
     assert.equal(violations.length, 4);
   });
 
+  it("slice 07b: only the management repository writes branches and memberships, and nothing else", () => {
+    const write = (table, verb) => HEADER + `export const w = (c) => c.from("${table}").${verb}({});\n`;
+    const repository = `${M}/staff-access/manage/manage-repository.ts`;
+    const both = HEADER + 'export const a = (c) => c.from("branches").insert({});\nexport const b = (c) => c.from("memberships").delete();\n';
+    assert.deepEqual(findViolations(makeRepo({ [repository]: both })), []);
+    // An allowed write first must not hide a forbidden one after it.
+    const mixed = findViolations(makeRepo({ [repository]: both + 'export const o = (c) => c.from("orders").update({});\n' }));
+    assert.deepEqual(mixed.map((v) => v.rule), ["STAFF-WRITE"]);
+    assert.match(mixed[0].message, /orders/);
+    for (const [file, table] of [["manage/actions.ts", "branches"], ["staff-repository.ts", "memberships"], ["manage/manage-repository.test.ts", "restaurants"]]) {
+      const violations = findViolations(makeRepo({ [`${M}/staff-access/${file}`]: write(table, "update") }));
+      assert.equal(violations.filter((v) => v.rule === "STAFF-WRITE").length, 1, file);
+    }
+  });
+
   it("ignores a write mentioned only in a comment, and code outside staff paths", () => {
     const root = makeRepo({
       [`${M}/staff-access/c.ts`]: HEADER + '// never c.from("orders").update(...)\nexport const c = 1;\n',

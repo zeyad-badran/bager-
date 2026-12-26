@@ -17,6 +17,8 @@ import { createBoardActions, type BoardActions } from "./board-actions";
 import { createBoardRoutes, type BoardRoutes } from "./board-routes";
 import { createBoardService, type BoardService } from "./board-service";
 import { STAFF_BOARD_SETTINGS } from "./board-settings";
+import { createManageRepository } from "./manage/manage-repository";
+import { createManageService, type ManageRepository, type ManageService } from "./manage/manage-service";
 import { createStaffOrderWriter } from "./staff-order-writer";
 import { createStaffOrdersRepository } from "./staff-orders-repository";
 import { createStaffRepository } from "./staff-repository";
@@ -62,4 +64,14 @@ export function getBoardActions(): BoardActions {
 /** The write route handlers (POST orders, POST transition). */
 export function getBoardActionRoutes(): BoardActionRoutes {
   return createBoardActionRoutes(getBoardActions);
+}
+
+/** Management reads for pages (branch details, "may this account create a restaurant"), under the person's own session. */
+export async function getManageRepository(): Promise<ManageRepository> {
+  return createManageRepository(await getRequestClient());
+}
+
+/** The management service (slice 07b): used by the staff list page and by every management server action. */
+export function getManageService(): ManageService {
+  return createManageService({ getContext: getStaffContext, getRepository: getManageRepository });
 }
