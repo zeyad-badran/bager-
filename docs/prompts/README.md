@@ -18,9 +18,10 @@ Claude chat writes them; Claude Code implements exactly what they say.
 | 8 | [`slice-04-staff-sign-in.md`](slice-04-staff-sign-in.md) | in review: delivered on `feat/slice-04-staff-sign-in` (sign-in, session, branch picker, placeholder, sign-out, local seed password) | nothing external (needs local Docker for `pnpm test:db` supabase mode) |
 | 9 | [`slice-05-staff-queue-board.md`](slice-05-staff-queue-board.md) | in progress, cut in two PRs (owner, 2026-12-08): 05a merged (PR #20: read route, read-only board, polling); 05b in review on `feat/slice-05b-board-actions` (add order, duplicate warning, actions, confirmations, conflict message, write routes; inactive branch keeps its status buttons, owner 2026-12-09) | nothing external |
 | 10 | [`slice-06-notification-worker.md`](slice-06-notification-worker.md) | in progress, cut in two PRs: 06a merged (PRs #23, #24: database, dispatcher Edge Function, subscribe routes; proof and local end-to-end against a fake push service); 06b merged (PR #25: service worker, notification area, per-branch manifest for the iPhone Home Screen app, owner decision 2026-12-24); owner's real-phone run 2026-12-25/26 recorded, its findings in review on `fix/slice-06b-phone-test-findings` | the open cells of `docs/manual-test-notifications.md` section 4 |
+| 11 | [`slice-07-owner-onboarding.md`](slice-07-owner-onboarding.md) | ready, cut in two PRs (07a database, 07b screens); owner decisions 2026-12-26: invitation only, platform owner creates every account | `qrcode` dependency approved in the spec |
 
 Spikes produce a report in `docs/spikes/<name>.md`; Claude chat turns the report into an ADR decision.
-Planned after slice 06, not written yet: owner onboarding (sign-up, branch, staff invitations, print QR), then hardening, then the
+Planned after slice 07, not written yet: hardening, then the
 UI/UX redesign (owner decision, 2026-12-10: last, see `docs/future-plan.md` §6).
 
 ## Roadmap change, 2026-11-24 (decided by the product owner)
